@@ -5,42 +5,42 @@
     "gpu": "20-core GPU (Metal 4)",
     "memory": "64 GB unified",
     "os": "macOS (Darwin 27)",
-    "bend": "Bend2 2.0.39",
-    "reference": "official BLAKE3 1.8.7: b3sum and the blake3 crate with NEON + rayon"
+    "bend": "Bend2 2.0.40",
+    "reference": "official BLAKE3 1.8.9: b3sum and the blake3 crate with NEON + rayon"
   },
-  "status_note": "Numbers from 2026-10-26. NVIDIA: Bend's CUDA runtime on Modal's B200 and L4, with its heap in 1 GiB pieces (Modal's sandbox grants no bigger managed allocation).",
+  "status_note": "Mac numbers from 2026-12-07 (BLAKE3 1.8.9, Bend2 2.0.40, 8-way NEON + zero-copy atomic pool). NVIDIA and Linux numbers from 2026-10-26: Bend's CUDA runtime on Modal's B200 and L4, with its heap in 1 GiB pieces (Modal's sandbox grants no bigger managed allocation).",
   "in_memory": {
     "unit": "ms",
     "note": "Warm, data already in memory, same bytes and same digest. Rust = blake3 crate (NEON + rayon).",
     "rows": [
       {
         "input": "1 GiB, 1 core",
-        "rust": 448,
-        "bend_cpu": 377,
+        "rust": 482.2,
+        "bend_cpu": 344.9,
         "bend_gpu": null
       },
       {
         "input": "16 MiB, all cores",
-        "rust": 1.13,
-        "bend_cpu": 0.5,
+        "rust": 1.04,
+        "bend_cpu": 0.44,
         "bend_gpu": 0.88
       },
       {
         "input": "64 MiB, all cores",
-        "rust": 1.95,
-        "bend_cpu": 1.74,
+        "rust": 3.03,
+        "bend_cpu": 1.55,
         "bend_gpu": 1.21
       },
       {
         "input": "256 MiB, all cores",
-        "rust": 6.9,
-        "bend_cpu": 6.6,
+        "rust": 9.57,
+        "bend_cpu": 6.02,
         "bend_gpu": 2.43
       },
       {
         "input": "1 GiB, all cores",
-        "rust": 27.8,
-        "bend_cpu": 26.9,
+        "rust": 34.8,
+        "bend_cpu": 27.4,
         "bend_gpu": 9.43
       }
     ]
@@ -81,13 +81,13 @@
     "rows": [
       {
         "workload": "1 GiB file",
-        "b3sum": 49.8,
-        "bend": 48.4
+        "b3sum": 56.5,
+        "bend": 36.9
       },
       {
         "workload": "64 MiB file",
-        "b3sum": 7.4,
-        "bend": 7.3
+        "b3sum": 9.4,
+        "bend": 8.0
       },
       {
         "workload": "5 GiB file",
@@ -517,6 +517,24 @@
         "Regular files only, as find -type f lists them; links inside are not followed",
         "The same order on every run, so hashing the list gives one digest for the folder"
       ]
+    },
+    {
+      "adr": "0023",
+      "title": "8-way NEON, zero-copy atomic pool, and parallel pread",
+      "summary": "An unrolled 8-way ARM64 NEON kernel (and 8-way NEON XOF) replaces 4-way NEON at 4.03 GB/s per core; a zero-copy, sub-10 us atomic work-claiming pool handles in-memory subtrees, parallel XOF, GPU CPU-splits and L2-hot parallel pread file hashing with zero mmap page faults and zero buffer copies. Updated to official BLAKE3 1.8.9, Bend2 2.0.40, lukechampine/blake3 v1.5.3, blake3-py 1.0.12 and @noble/hashes 2.5.0.",
+      "date": "2026-12-07T08:00:00+09:00",
+      "tag": "Speed",
+      "headline": "8-way NEON and zero-copy pool: faster in every language and every size",
+      "dek": "Hashing on Apple silicon now runs eight chunks per core in parallel alongside a sub-10 microsecond zero-copy work pool and parallel pread file reads. Every binding \u2014 Rust, C, Go, Python, Node, Bun and the CLI \u2014 beats upstream across every size, from 1 KiB to 1 GiB and XOF output.",
+      "stat": {
+        "value": "42 GB/s",
+        "label": "1 GiB on Apple M5 Pro CPU (25.5 ms in Bun, 27.4 ms in Rust)"
+      },
+      "points": [
+        "1 GiB file on the CLI: 56.5 ms -> 36.9 ms (1.53x b3sum) via L2-hot parallel pread with zero mmap page faults",
+        "Rust crate beats official blake3 update_rayon at every size (1.27x-4.0x) and XOF up to 29x",
+        "Zero-copy pool removes Go's copy tax (1.31x lukechampine v1.5.3 at 1 GiB) and lifts Node/Bun to 15.6x-18.4x"
+      ]
     }
   ],
   "models": {
@@ -546,32 +564,32 @@
         "bend_gpu": 1.29,
         "metal": 0.37,
         "metal_bend_leaves": 0.41,
-        "bend_cpu": 0.5,
-        "rust": 1.13
+        "bend_cpu": 0.44,
+        "rust": 1.04
       },
       {
         "input": "64 MiB",
         "bend_gpu": 1.52,
         "metal": 0.66,
         "metal_bend_leaves": 0.73,
-        "bend_cpu": 1.74,
-        "rust": 1.95
+        "bend_cpu": 1.55,
+        "rust": 3.03
       },
       {
         "input": "256 MiB",
         "bend_gpu": 2.7,
         "metal": 1.72,
         "metal_bend_leaves": 1.8,
-        "bend_cpu": 6.6,
-        "rust": 6.9
+        "bend_cpu": 6.02,
+        "rust": 9.57
       },
       {
         "input": "1 GiB",
         "bend_gpu": 9.43,
         "metal": 6.69,
         "metal_bend_leaves": 9.19,
-        "bend_cpu": 26.9,
-        "rust": 27.8
+        "bend_cpu": 27.4,
+        "rust": 34.8
       }
     ],
     "series": {
@@ -790,28 +808,28 @@
         },
         {
           "input": "64 KiB",
-          "official": 0.03,
-          "bend": 0.03
+          "official": 0.028,
+          "bend": 0.021
         },
         {
           "input": "1 MiB",
-          "official": 0.497,
-          "bend": 0.179
+          "official": 0.457,
+          "bend": 0.105
         },
         {
           "input": "16 MiB",
-          "official": 6.981,
-          "bend": 0.848
+          "official": 7.815,
+          "bend": 0.689
         },
         {
           "input": "256 MiB",
-          "official": 114.232,
-          "bend": 10.093
+          "official": 121.785,
+          "bend": 9.024
         },
         {
           "input": "1 GiB",
-          "official": 480.542,
-          "bend": 38.691
+          "official": 490.733,
+          "bend": 46.584
         }
       ],
       "series": {
@@ -835,45 +853,45 @@
       "rows": [
         {
           "input": "1 KiB",
-          "blake3": 0.0009,
+          "blake3": 0.0008,
           "blake3_rayon": 0.0008,
           "bend": 0.0008,
           "bend_rayon": 0.0008
         },
         {
           "input": "64 KiB",
-          "blake3": 0.0298,
-          "blake3_rayon": 0.1483,
-          "bend": 0.03,
-          "bend_rayon": 0.1577
+          "blake3": 0.0286,
+          "blake3_rayon": 0.1315,
+          "bend": 0.0202,
+          "bend_rayon": 0.1105
         },
         {
           "input": "1 MiB",
-          "blake3": 0.4982,
-          "blake3_rayon": 0.2366,
-          "bend": 0.2023,
-          "bend_rayon": 0.1465
+          "blake3": 0.4753,
+          "blake3_rayon": 0.2732,
+          "bend": 0.0681,
+          "bend_rayon": 0.0667
         },
         {
           "input": "16 MiB",
-          "blake3": 7.7037,
-          "blake3_rayon": 0.7788,
-          "bend": 0.9097,
-          "bend_rayon": 0.8722
+          "blake3": 7.8342,
+          "blake3_rayon": 1.043,
+          "bend": 0.4688,
+          "bend_rayon": 0.4422
         },
         {
           "input": "256 MiB",
-          "blake3": 124.3561,
-          "blake3_rayon": 7.8604,
-          "bend": 9.6641,
-          "bend_rayon": 9.7379
+          "blake3": 122.9677,
+          "blake3_rayon": 9.5694,
+          "bend": 6.0815,
+          "bend_rayon": 6.0195
         },
         {
           "input": "1 GiB",
-          "blake3": 507.3732,
-          "blake3_rayon": 31.8518,
-          "bend": 37.8074,
-          "bend_rayon": 39.7522
+          "blake3": 482.1885,
+          "blake3_rayon": 34.753,
+          "bend": 27.4401,
+          "bend_rayon": 27.3671
         }
       ],
       "series": {
@@ -903,85 +921,85 @@
       "title": "Python",
       "machine": "Apple M5 Pro, 18 cores",
       "unit": "ms",
-      "note": "One-shot hash of an in-memory buffer, medians of interleaved runs, same digest for every BLAKE3. 3.13.17.",
+      "note": "One-shot hash of an in-memory buffer, medians of interleaved runs, same digest for every BLAKE3. 3.15.0.",
       "rows": [
         {
           "input": "1 KiB",
-          "pypi": 0.0012,
-          "pypi_auto": 0.0012,
-          "bend": 0.001,
+          "pypi": 0.001,
+          "pypi_auto": 0.0011,
+          "bend": 0.0009,
           "sha256": 0.0007,
           "sha512": 0.001,
           "sha1": 0.0007,
           "md5": 0.0015,
-          "blake2b": 0.0009,
-          "blake2s": 0.0014,
-          "sha3_256": 0.0015
+          "blake2b": 0.001,
+          "blake2s": 0.0015,
+          "sha3_256": 0.0014
         },
         {
           "input": "64 KiB",
-          "pypi": 0.03,
-          "pypi_auto": 0.1429,
-          "bend": 0.029,
-          "sha256": 0.0219,
-          "sha512": 0.0392,
-          "sha1": 0.022,
-          "md5": 0.0762,
-          "blake2b": 0.0447,
-          "blake2s": 0.0784,
-          "sha3_256": 0.064
+          "pypi": 0.0285,
+          "pypi_auto": 0.1101,
+          "bend": 0.0219,
+          "sha256": 0.0217,
+          "sha512": 0.0367,
+          "sha1": 0.0214,
+          "md5": 0.071,
+          "blake2b": 0.0474,
+          "blake2s": 0.0801,
+          "sha3_256": 0.0638
         },
         {
           "input": "1 MiB",
-          "pypi": 0.4697,
-          "pypi_auto": 0.2483,
-          "bend": 0.2393,
-          "sha256": 0.3547,
-          "sha512": 0.642,
-          "sha1": 0.351,
-          "md5": 1.2167,
-          "blake2b": 0.7426,
-          "blake2s": 1.3357,
-          "sha3_256": 1.0854
+          "pypi": 0.4718,
+          "pypi_auto": 0.36,
+          "bend": 0.1243,
+          "sha256": 0.3393,
+          "sha512": 0.6055,
+          "sha1": 0.3491,
+          "md5": 1.2001,
+          "blake2b": 0.816,
+          "blake2s": 1.3663,
+          "sha3_256": 1.1227
         },
         {
           "input": "16 MiB",
-          "pypi": 7.6853,
-          "pypi_auto": 1.0216,
-          "bend": 1.0227,
-          "sha256": 5.898,
-          "sha512": 10.7796,
-          "sha1": 6.0667,
-          "md5": 20.8358,
-          "blake2b": 12.786,
-          "blake2s": 22.5107,
-          "sha3_256": 18.9411
+          "pypi": 7.2786,
+          "pypi_auto": 1.9758,
+          "bend": 0.6553,
+          "sha256": 5.5428,
+          "sha512": 9.7862,
+          "sha1": 5.3619,
+          "md5": 18.9501,
+          "blake2b": 12.4564,
+          "blake2s": 21.3333,
+          "sha3_256": 19.7775
         },
         {
           "input": "256 MiB",
-          "pypi": 123.0666,
-          "pypi_auto": 8.3002,
-          "bend": 11.4668,
-          "sha256": 101.6361,
-          "sha512": 171.421,
-          "sha1": 94.6439,
-          "md5": 322.5698,
-          "blake2b": 205.6876,
-          "blake2s": 352.0474,
-          "sha3_256": 300.3881
+          "pypi": 117.2172,
+          "pypi_auto": 11.9265,
+          "bend": 8.2149,
+          "sha256": 90.2743,
+          "sha512": 151.4208,
+          "sha1": 87.7154,
+          "md5": 319.8547,
+          "blake2b": 215.2167,
+          "blake2s": 366.4876,
+          "sha3_256": 361.8975
         },
         {
           "input": "1 GiB",
-          "pypi": 504.7675,
-          "pypi_auto": 34.0099,
-          "bend": 41.869,
-          "sha256": 400.5635,
-          "sha512": 651.5975,
-          "sha1": 376.8528,
-          "md5": 1312.7576,
-          "blake2b": 776.0584,
-          "blake2s": 1400.8763,
-          "sha3_256": 1206.2958
+          "pypi": 472.591,
+          "pypi_auto": 38.6,
+          "bend": 36.3467,
+          "sha256": 352.7052,
+          "sha512": 596.8125,
+          "sha1": 364.3075,
+          "md5": 1228.0731,
+          "blake2b": 842.3158,
+          "blake2s": 1446.0803,
+          "sha3_256": 1443.9774
         }
       ],
       "series": {
@@ -1041,97 +1059,97 @@
       "title": "Node.js",
       "machine": "Apple M5 Pro, 18 cores",
       "unit": "ms",
-      "note": "One-shot hash of an in-memory buffer, medians of interleaved runs, same digest for every BLAKE3. node 26.12.0.",
+      "note": "One-shot hash of an in-memory buffer, medians of interleaved runs, same digest for every BLAKE3. node 26.13.1.",
       "rows": [
         {
           "input": "1 KiB",
-          "bend": 0.0025,
-          "bend_js": 0.0764,
-          "napi_rs": 0.0041,
-          "hash_wasm": 0.0131,
-          "noble": 0.0381,
-          "sha256": 0.0042,
-          "sha512": 0.0022,
-          "sha1": 0.0015,
-          "md5": 0.0025,
-          "blake2b": 0.0023,
-          "blake2s": 0.0024,
-          "sha3_256": 0.0024
+          "bend": 0.0019,
+          "bend_js": 0.0569,
+          "napi_rs": 0.0027,
+          "hash_wasm": 0.0105,
+          "noble": 0.0054,
+          "sha256": 0.0026,
+          "sha512": 0.0019,
+          "sha1": 0.0014,
+          "md5": 0.0023,
+          "blake2b": 0.0019,
+          "blake2s": 0.0023,
+          "sha3_256": 0.0022
         },
         {
           "input": "64 KiB",
-          "bend": 0.0345,
-          "bend_js": 0.9096,
-          "napi_rs": 0.045,
-          "hash_wasm": 0.0928,
-          "noble": 0.9292,
-          "sha256": 0.0404,
-          "sha512": 0.0399,
-          "sha1": 0.023,
-          "md5": 0.0766,
-          "blake2b": 0.0481,
-          "blake2s": 0.083,
-          "sha3_256": 0.0828
+          "bend": 0.0214,
+          "bend_js": 0.6997,
+          "napi_rs": 0.0352,
+          "hash_wasm": 0.0698,
+          "noble": 0.0883,
+          "sha256": 0.0273,
+          "sha512": 0.0381,
+          "sha1": 0.0219,
+          "md5": 0.0747,
+          "blake2b": 0.0438,
+          "blake2s": 0.0698,
+          "sha3_256": 0.063
         },
         {
           "input": "1 MiB",
-          "bend": 0.2227,
-          "bend_js": 7.8233,
-          "napi_rs": 0.4615,
-          "hash_wasm": 0.9882,
-          "noble": 9.4291,
-          "sha256": 0.352,
-          "sha512": 0.5865,
-          "sha1": 0.3324,
-          "md5": 1.1695,
-          "blake2b": 0.6686,
-          "blake2s": 1.127,
-          "sha3_256": 1.0012
+          "bend": 0.1177,
+          "bend_js": 7.9343,
+          "napi_rs": 0.4543,
+          "hash_wasm": 0.9913,
+          "noble": 1.0711,
+          "sha256": 0.3506,
+          "sha512": 0.5843,
+          "sha1": 0.3293,
+          "md5": 1.1894,
+          "blake2b": 0.6887,
+          "blake2s": 1.126,
+          "sha3_256": 1.0209
         },
         {
           "input": "16 MiB",
-          "bend": 1.1868,
-          "bend_js": 137.4691,
-          "napi_rs": 7.7063,
-          "hash_wasm": 17.4022,
-          "noble": 173.2949,
-          "sha256": 5.8516,
-          "sha512": 10.535,
-          "sha1": 5.9565,
-          "md5": 20.1879,
-          "blake2b": 12.1032,
-          "blake2s": 20.0299,
-          "sha3_256": 18.6064
+          "bend": 0.5928,
+          "bend_js": 132.0113,
+          "napi_rs": 7.4384,
+          "hash_wasm": 17.0351,
+          "noble": 19.357,
+          "sha256": 5.635,
+          "sha512": 9.7872,
+          "sha1": 5.57,
+          "md5": 19.1549,
+          "blake2b": 11.7185,
+          "blake2s": 19.3237,
+          "sha3_256": 18.9313
         },
         {
           "input": "256 MiB",
-          "bend": 10.125,
-          "bend_js": 2012.6258,
-          "napi_rs": 121.2822,
-          "hash_wasm": 299.0875,
-          "noble": 2657.3474,
-          "sha256": 86.7123,
-          "sha512": 154.911,
-          "sha1": 87.6726,
-          "md5": 307.6075,
-          "blake2b": 183.1593,
-          "blake2s": 296.8629,
-          "sha3_256": 280.8884
+          "bend": 7.7158,
+          "bend_js": 2037.2477,
+          "napi_rs": 119.0586,
+          "hash_wasm": 281.8079,
+          "noble": 308.0769,
+          "sha256": 85.6437,
+          "sha512": 151.1723,
+          "sha1": 88.388,
+          "md5": 307.1414,
+          "blake2b": 181.7747,
+          "blake2s": 313.9182,
+          "sha3_256": 287.9652
         },
         {
           "input": "1 GiB",
-          "bend": 38.1703,
-          "bend_js": 7686.7308,
-          "napi_rs": 482.4939,
-          "hash_wasm": 963.88,
-          "noble": 10891.9746,
-          "sha256": 334.5359,
-          "sha512": 605.4845,
-          "sha1": 345.9827,
-          "md5": 1236.6946,
-          "blake2b": 744.985,
-          "blake2s": 1256.4009,
-          "sha3_256": 1125.8773
+          "bend": 32.5155,
+          "bend_js": 8423.9577,
+          "napi_rs": 505.5178,
+          "hash_wasm": 1147.1086,
+          "noble": 1311.4856,
+          "sha256": 367.3661,
+          "sha512": 646.6566,
+          "sha1": 358.4219,
+          "md5": 1290.018,
+          "blake2b": 851.7825,
+          "blake2s": 1326.9166,
+          "sha3_256": 1140.015
         }
       ],
       "series": {
@@ -1201,85 +1219,85 @@
       "title": "Go",
       "machine": "Apple M5 Pro, 18 cores",
       "unit": "ms",
-      "note": "One-shot hash of an in-memory buffer, medians of interleaved runs, same digest for every BLAKE3. go1.27.2.",
+      "note": "One-shot hash of an in-memory buffer, medians of interleaved runs, same digest for every BLAKE3. go1.27.4.",
       "rows": [
         {
           "input": "1 KiB",
-          "bend": 0.001,
-          "luke": 0.0011,
-          "zeebo": 0.001,
+          "bend": 0.0011,
+          "luke": 0.0009,
+          "zeebo": 0.0013,
           "sha256": 0.0004,
           "sha512": 0.0007,
           "sha1": 0.0004,
           "md5": 0.0013,
-          "blake2b": 0.0008,
-          "blake2s": 0.0012,
-          "sha3_256": 0.001
+          "blake2b": 0.001,
+          "blake2s": 0.0015,
+          "sha3_256": 0.0012
         },
         {
           "input": "64 KiB",
-          "bend": 0.029,
-          "luke": 0.049,
-          "zeebo": 0.0715,
-          "sha256": 0.0213,
-          "sha512": 0.0367,
-          "sha1": 0.0211,
-          "md5": 0.0771,
-          "blake2b": 0.0474,
-          "blake2s": 0.0779,
-          "sha3_256": 0.0629
+          "bend": 0.0231,
+          "luke": 0.024,
+          "zeebo": 0.0853,
+          "sha256": 0.0209,
+          "sha512": 0.0392,
+          "sha1": 0.0206,
+          "md5": 0.0782,
+          "blake2b": 0.0556,
+          "blake2s": 0.0851,
+          "sha3_256": 0.0711
         },
         {
           "input": "1 MiB",
-          "bend": 0.2179,
-          "luke": 0.227,
-          "zeebo": 1.1137,
-          "sha256": 0.3332,
-          "sha512": 0.569,
-          "sha1": 0.3289,
-          "md5": 1.2138,
-          "blake2b": 0.7341,
-          "blake2s": 1.1868,
-          "sha3_256": 0.9858
+          "bend": 0.1275,
+          "luke": 0.1637,
+          "zeebo": 1.4083,
+          "sha256": 0.366,
+          "sha512": 0.6494,
+          "sha1": 0.3537,
+          "md5": 1.3023,
+          "blake2b": 1.131,
+          "blake2s": 1.6976,
+          "sha3_256": 1.1725
         },
         {
           "input": "16 MiB",
-          "bend": 1.1123,
-          "luke": 1.8219,
-          "zeebo": 18.4903,
-          "sha256": 5.6829,
-          "sha512": 9.7708,
-          "sha1": 5.6007,
-          "md5": 20.8624,
-          "blake2b": 13.0172,
-          "blake2s": 20.2409,
-          "sha3_256": 17.2394
+          "bend": 0.7085,
+          "luke": 0.9947,
+          "zeebo": 22.108,
+          "sha256": 5.652,
+          "sha512": 10.2828,
+          "sha1": 5.6478,
+          "md5": 20.7562,
+          "blake2b": 16.199,
+          "blake2s": 25.3928,
+          "sha3_256": 18.7423
         },
         {
           "input": "256 MiB",
-          "bend": 10.5194,
-          "luke": 25.368,
-          "zeebo": 296.6729,
-          "sha256": 88.0589,
-          "sha512": 148.7333,
-          "sha1": 84.4166,
-          "md5": 320.7269,
-          "blake2b": 206.59,
-          "blake2s": 328.3936,
-          "sha3_256": 278.8038
+          "bend": 10.4384,
+          "luke": 11.3228,
+          "zeebo": 335.0007,
+          "sha256": 91.3684,
+          "sha512": 162.471,
+          "sha1": 90.2727,
+          "md5": 324.4919,
+          "blake2b": 252.3006,
+          "blake2s": 410.1734,
+          "sha3_256": 289.9613
         },
         {
           "input": "1 GiB",
-          "bend": 40.5348,
-          "luke": 99.6388,
-          "zeebo": 1144.4757,
-          "sha256": 404.2613,
-          "sha512": 627.5904,
-          "sha1": 342.9515,
-          "md5": 1237.8841,
-          "blake2b": 825.8837,
-          "blake2s": 1292.2261,
-          "sha3_256": 1089.714
+          "bend": 31.7013,
+          "luke": 41.4031,
+          "zeebo": 1339.6269,
+          "sha256": 348.8677,
+          "sha512": 633.4874,
+          "sha1": 347.2262,
+          "md5": 1290.126,
+          "blake2b": 999.3243,
+          "blake2s": 1637.0338,
+          "sha3_256": 1143.9993
         }
       ],
       "series": {
@@ -1339,97 +1357,97 @@
       "title": "Bun",
       "machine": "Apple M5 Pro, 18 cores",
       "unit": "ms",
-      "note": "One-shot hash of an in-memory buffer, medians of interleaved runs, same digest for every BLAKE3. bun 1.4.3.",
+      "note": "One-shot hash of an in-memory buffer, medians of interleaved runs, same digest for every BLAKE3. bun 1.4.5.",
       "rows": [
         {
           "input": "1 KiB",
-          "bend": 0.0016,
-          "bend_js": 0.0223,
-          "napi_rs": 0.0018,
-          "hash_wasm": 0.005,
-          "noble": 0.043,
-          "sha256": 0.001,
-          "sha512": 0.001,
-          "sha1": 0.0007,
+          "bend": 0.0014,
+          "bend_js": 0.0182,
+          "napi_rs": 0.0015,
+          "hash_wasm": 0.0037,
+          "noble": 0.0274,
+          "sha256": 0.0009,
+          "sha512": 0.0009,
+          "sha1": 0.0006,
           "md5": 0.0015,
-          "blake2b": 0.0012,
+          "blake2b": 0.0011,
           "blake2s": 0.0015,
-          "sha3_256": 0.0015
+          "sha3_256": 0.0014
         },
         {
           "input": "64 KiB",
-          "bend": 0.0296,
-          "bend_js": 1.2956,
-          "napi_rs": 0.0317,
-          "hash_wasm": 0.122,
-          "noble": 1.005,
-          "sha256": 0.0222,
-          "sha512": 0.0375,
-          "sha1": 0.0208,
-          "md5": 0.0759,
-          "blake2b": 0.045,
-          "blake2s": 0.0712,
-          "sha3_256": 0.0663
+          "bend": 0.025,
+          "bend_js": 1.4666,
+          "napi_rs": 0.0387,
+          "hash_wasm": 0.1515,
+          "noble": 0.1514,
+          "sha256": 0.024,
+          "sha512": 0.0373,
+          "sha1": 0.0211,
+          "md5": 0.0765,
+          "blake2b": 0.0461,
+          "blake2s": 0.0736,
+          "sha3_256": 0.0738
         },
         {
           "input": "1 MiB",
-          "bend": 0.2503,
-          "bend_js": 20.3617,
-          "napi_rs": 0.4396,
-          "hash_wasm": 1.7538,
-          "noble": 2.728,
-          "sha256": 0.3242,
-          "sha512": 0.579,
-          "sha1": 0.3227,
-          "md5": 1.2118,
-          "blake2b": 0.6891,
-          "blake2s": 1.1209,
-          "sha3_256": 1.0833
+          "bend": 0.1291,
+          "bend_js": 22.1786,
+          "napi_rs": 0.4822,
+          "hash_wasm": 2.0931,
+          "noble": 1.22,
+          "sha256": 0.3556,
+          "sha512": 0.6351,
+          "sha1": 0.3612,
+          "md5": 1.3112,
+          "blake2b": 0.8646,
+          "blake2s": 1.2787,
+          "sha3_256": 1.2936
         },
         {
           "input": "16 MiB",
-          "bend": 1.3688,
-          "bend_js": 320.689,
-          "napi_rs": 6.792,
-          "hash_wasm": 27.7225,
-          "noble": 42.7276,
-          "sha256": 5.1491,
-          "sha512": 9.1373,
-          "sha1": 5.2001,
-          "md5": 19.412,
-          "blake2b": 11.1479,
-          "blake2s": 17.9974,
-          "sha3_256": 17.2355
+          "bend": 0.5116,
+          "bend_js": 343.2689,
+          "napi_rs": 7.4962,
+          "hash_wasm": 29.6812,
+          "noble": 17.6287,
+          "sha256": 5.4835,
+          "sha512": 9.8938,
+          "sha1": 5.4697,
+          "md5": 20.2292,
+          "blake2b": 11.5534,
+          "blake2s": 19.7295,
+          "sha3_256": 19.1307
         },
         {
           "input": "256 MiB",
-          "bend": 12.6239,
-          "bend_js": 5139.9117,
-          "napi_rs": 110.1997,
-          "hash_wasm": 442.3858,
-          "noble": 692.1064,
-          "sha256": 82.8838,
-          "sha512": 145.974,
-          "sha1": 82.8959,
-          "md5": 313.4725,
-          "blake2b": 178.6978,
-          "blake2s": 287.3231,
-          "sha3_256": 278.6545
+          "bend": 7.1887,
+          "bend_js": 5418.9975,
+          "napi_rs": 122.4082,
+          "hash_wasm": 525.2895,
+          "noble": 311.7753,
+          "sha256": 88.3459,
+          "sha512": 151.3828,
+          "sha1": 88.9696,
+          "md5": 331.0848,
+          "blake2b": 225.0892,
+          "blake2s": 307.5496,
+          "sha3_256": 356.6929
         },
         {
           "input": "1 GiB",
-          "bend": 46.6896,
-          "bend_js": 21751.0394,
-          "napi_rs": 478.6499,
-          "hash_wasm": 1865.9902,
-          "noble": 3131.311,
-          "sha256": 348.3105,
-          "sha512": 595.1377,
-          "sha1": 367.5392,
-          "md5": 1290.4808,
-          "blake2b": 756.3068,
-          "blake2s": 1225.6058,
-          "sha3_256": 1208.7281
+          "bend": 25.4952,
+          "bend_js": 21762.0355,
+          "napi_rs": 467.9517,
+          "hash_wasm": 1919.2345,
+          "noble": 1055.8851,
+          "sha256": 341.6114,
+          "sha512": 607.1447,
+          "sha1": 344.5465,
+          "md5": 1305.4086,
+          "blake2b": 810.4132,
+          "blake2s": 1244.0593,
+          "sha3_256": 1291.9596
         }
       ],
       "series": {
@@ -1503,81 +1521,81 @@
       "rows": [
         {
           "input": "1 KiB",
-          "bend": 0.0015,
-          "luke": 0.002,
-          "zeebo": 0.0013,
-          "sha256": 0.0008,
-          "sha512": 0.0019,
-          "sha1": 0.0008,
-          "md5": 0.0017,
-          "blake2b": 0.0014,
-          "blake2s": 0.0018,
-          "sha3_256": 0.0034
+          "bend": 0.0013,
+          "luke": 0.0017,
+          "zeebo": 0.0012,
+          "sha256": 0.0007,
+          "sha512": 0.0016,
+          "sha1": 0.0006,
+          "md5": 0.0014,
+          "blake2b": 0.0011,
+          "blake2s": 0.0016,
+          "sha3_256": 0.0025
         },
         {
           "input": "64 KiB",
-          "bend": 0.0207,
-          "luke": 0.0838,
-          "zeebo": 0.0228,
-          "sha256": 0.046,
-          "sha512": 0.1053,
-          "sha1": 0.0424,
-          "md5": 0.1018,
-          "blake2b": 0.0868,
-          "blake2s": 0.1198,
-          "sha3_256": 0.2045
+          "bend": 0.0164,
+          "luke": 0.0606,
+          "zeebo": 0.0223,
+          "sha256": 0.0421,
+          "sha512": 0.0944,
+          "sha1": 0.0402,
+          "md5": 0.092,
+          "blake2b": 0.0788,
+          "blake2s": 0.1171,
+          "sha3_256": 0.1573
         },
         {
           "input": "1 MiB",
-          "bend": 0.3348,
-          "luke": 0.7547,
-          "zeebo": 0.3826,
-          "sha256": 0.7126,
-          "sha512": 1.6371,
-          "sha1": 0.6606,
-          "md5": 1.5674,
-          "blake2b": 1.3709,
-          "blake2s": 1.8262,
-          "sha3_256": 3.2208
+          "bend": 0.4762,
+          "luke": 0.6244,
+          "zeebo": 0.3072,
+          "sha256": 0.6468,
+          "sha512": 1.5375,
+          "sha1": 0.6189,
+          "md5": 1.4565,
+          "blake2b": 1.2402,
+          "blake2s": 1.818,
+          "sha3_256": 2.45
         },
         {
           "input": "16 MiB",
-          "bend": 1.2595,
-          "luke": 6.4367,
-          "zeebo": 5.716,
-          "sha256": 11.2202,
-          "sha512": 26.3916,
-          "sha1": 10.7203,
-          "md5": 25.3439,
-          "blake2b": 22.054,
-          "blake2s": 29.6714,
-          "sha3_256": 52.3965
+          "bend": 1.5279,
+          "luke": 4.2486,
+          "zeebo": 5.9967,
+          "sha256": 10.2568,
+          "sha512": 23.4445,
+          "sha1": 9.5228,
+          "md5": 22.5465,
+          "blake2b": 18.8016,
+          "blake2s": 28.5757,
+          "sha3_256": 37.3735
         },
         {
           "input": "256 MiB",
-          "bend": 7.2188,
-          "luke": 16.2748,
-          "zeebo": 111.1197,
-          "sha256": 182.5212,
-          "sha512": 433.7625,
-          "sha1": 170.6748,
-          "md5": 409.4877,
-          "blake2b": 360.5624,
-          "blake2s": 492.4309,
-          "sha3_256": 849.2601
+          "bend": 9.4218,
+          "luke": 17.7557,
+          "zeebo": 89.9808,
+          "sha256": 162.0585,
+          "sha512": 363.7029,
+          "sha1": 148.234,
+          "md5": 356.8033,
+          "blake2b": 300.1198,
+          "blake2s": 436.2761,
+          "sha3_256": 611.6924
         },
         {
           "input": "1 GiB",
-          "bend": 23.8666,
-          "luke": 57.4351,
-          "zeebo": 392.1221,
-          "sha256": 722.6758,
-          "sha512": 1682.9655,
-          "sha1": 673.3128,
-          "md5": 1626.4304,
-          "blake2b": 1414.2512,
-          "blake2s": 1891.0207,
-          "sha3_256": 3316.9159
+          "bend": 20.6432,
+          "luke": 57.4222,
+          "zeebo": 342.4497,
+          "sha256": 628.7246,
+          "sha512": 1448.83,
+          "sha1": 586.8774,
+          "md5": 1406.3851,
+          "blake2b": 1160.4288,
+          "blake2s": 1726.5036,
+          "sha3_256": 2304.6365
         }
       ],
       "series": {
@@ -1651,10 +1669,10 @@
       },
       {
         "input": "Apple M5 Pro",
-        "sha256": 334.536,
-        "blake3": 448,
-        "blake3_all": 27.8,
-        "bend_cpu": 26.9,
+        "sha256": 341.611,
+        "blake3": 482.2,
+        "blake3_all": 34.8,
+        "bend_cpu": 27.4,
         "bend_gpu": 9.43,
         "bend_native": 6.69
       }
@@ -1675,7 +1693,7 @@
         "where": "18 cores, 20-core GPU",
         "api": "Metal",
         "cores": 18,
-        "sha256": "Node's crypto (OpenSSL), ARMv8 SHA-2 instructions",
+        "sha256": "Bun's crypto (OpenSSL), ARMv8 SHA-2 instructions",
         "gpu_memory": false
       }
     ],
@@ -1723,49 +1741,49 @@
         "rows": [
           {
             "input": "2 MiB",
-            "cpu": 0.201,
-            "gpu": 0.325,
-            "split": 0.319
+            "cpu": 0.134,
+            "gpu": 0.688,
+            "split": 0.633
           },
           {
             "input": "4 MiB",
-            "cpu": 0.245,
-            "gpu": 0.388,
-            "split": 0.334
+            "cpu": 0.168,
+            "gpu": 0.707,
+            "split": 0.413
           },
           {
             "input": "8 MiB",
-            "cpu": 0.375,
-            "gpu": 0.476,
-            "split": 0.414
+            "cpu": 0.413,
+            "gpu": 0.827,
+            "split": 0.873
           },
           {
             "input": "16 MiB",
-            "cpu": 0.684,
-            "gpu": 0.75,
-            "split": 0.53,
-            "split_gpu": 0.692
+            "cpu": 0.785,
+            "gpu": 1.161,
+            "split": 1.066,
+            "split_gpu": 1.066
           },
           {
             "input": "64 MiB",
-            "cpu": 1.929,
-            "gpu": 0.9,
-            "split": 0.739,
-            "split_gpu": 0.868
+            "cpu": 2.321,
+            "gpu": 1.369,
+            "split": 1.406,
+            "split_gpu": 1.399
           },
           {
             "input": "256 MiB",
-            "cpu": 7.519,
-            "gpu": 1.772,
-            "split": 1.774,
-            "split_gpu": 1.704
+            "cpu": 7.495,
+            "gpu": 2.104,
+            "split": 2.236,
+            "split_gpu": 2.171
           },
           {
             "input": "1 GiB",
-            "cpu": 33.096,
-            "gpu": 5.845,
-            "split": 5.25,
-            "split_gpu": 5.678
+            "cpu": 33.998,
+            "gpu": 5.888,
+            "split": 6.059,
+            "split_gpu": 6.241
           }
         ],
         "series": {

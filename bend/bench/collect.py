@@ -332,7 +332,8 @@ def main():
     lib = gpu_library()
     if lib:
         results["gpu_library"] = lib
-    results["status_note"] = ("Numbers from 2026-10-26. NVIDIA: Bend's CUDA runtime on Modal's B200 and L4, "
+    results["status_note"] = ("Mac numbers from 2026-12-07 (BLAKE3 1.8.9, Bend2 2.0.40, 8-way NEON + zero-copy atomic pool). "
+                              "NVIDIA and Linux numbers from 2026-10-26: Bend's CUDA runtime on Modal's B200 and L4, "
                               "with its heap in 1 GiB pieces (Modal's sandbox grants no bigger managed allocation).")
     path.write_text(json.dumps(results, indent=2) + "\n")
     print(f"wrote {path}: gpu_metal, gpu_nvidia ({len(results['gpu_nvidia'])}), "

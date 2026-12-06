@@ -1,7 +1,7 @@
 # ADR 0023: 8-way NEON, zero-copy atomic pool, and L2-hot parallel pread
 
 Date: 2026-12-07
-Status: accepted (proposed for next release after 1.8.9)
+Status: accepted (released in turboblake 1.8.10)
 
 ## Context
 

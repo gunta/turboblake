@@ -10,19 +10,19 @@
     {
       "impl": "turboblake",
       "bytes": 1024,
-      "ms": 0.001167,
+      "ms": 0.001083,
       "digest": "8214d8245d795ade"
     },
     {
       "impl": "lukechampine.com/blake3",
       "bytes": 1024,
-      "ms": 0.000958,
+      "ms": 0.000875,
       "digest": "8214d8245d795ade"
     },
     {
       "impl": "github.com/zeebo/blake3",
       "bytes": 1024,
-      "ms": 0.001333,
+      "ms": 0.00125,
       "digest": "8214d8245d795ade"
     },
     {
@@ -34,7 +34,7 @@
     {
       "impl": "crypto/sha512",
       "bytes": 1024,
-      "ms": 0.00075,
+      "ms": 0.000708,
       "digest": "0836548ddc3a2b77"
     },
     {
@@ -46,325 +46,325 @@
     {
       "impl": "crypto/md5",
       "bytes": 1024,
-      "ms": 0.001292,
+      "ms": 0.00125,
       "digest": "57b49e462481dbca"
     },
     {
       "impl": "x/crypto/blake2b",
       "bytes": 1024,
-      "ms": 0.00125,
+      "ms": 0.001,
       "digest": "17595db39b16a052"
     },
     {
       "impl": "x/crypto/blake2s",
       "bytes": 1024,
-      "ms": 0.001834,
+      "ms": 0.0015,
       "digest": "a0d717911968a92c"
     },
     {
       "impl": "crypto/sha3 (256)",
       "bytes": 1024,
-      "ms": 0.00125,
+      "ms": 0.001167,
       "digest": "51e451262e11cb30"
     },
     {
       "impl": "turboblake",
       "bytes": 65536,
-      "ms": 0.027167,
+      "ms": 0.023083,
       "digest": "bb790298334ebf43"
     },
     {
       "impl": "lukechampine.com/blake3",
       "bytes": 65536,
-      "ms": 0.026542,
+      "ms": 0.023959,
       "digest": "bb790298334ebf43"
     },
     {
       "impl": "github.com/zeebo/blake3",
       "bytes": 65536,
-      "ms": 0.08825,
+      "ms": 0.085292,
       "digest": "bb790298334ebf43"
     },
     {
       "impl": "crypto/sha256",
       "bytes": 65536,
-      "ms": 0.021,
+      "ms": 0.020875,
       "digest": "3a43a35d764c0aa8"
     },
     {
       "impl": "crypto/sha512",
       "bytes": 65536,
-      "ms": 0.038625,
+      "ms": 0.039167,
       "digest": "7d5936195c43be7b"
     },
     {
       "impl": "crypto/sha1",
       "bytes": 65536,
-      "ms": 0.020958,
+      "ms": 0.020625,
       "digest": "edcc2b89e8bc3ddc"
     },
     {
       "impl": "crypto/md5",
       "bytes": 65536,
-      "ms": 0.0745,
+      "ms": 0.078208,
       "digest": "70bdf8b670064914"
     },
     {
       "impl": "x/crypto/blake2b",
       "bytes": 65536,
-      "ms": 0.070709,
+      "ms": 0.055584,
       "digest": "df2316883255077b"
     },
     {
       "impl": "x/crypto/blake2s",
       "bytes": 65536,
-      "ms": 0.108791,
+      "ms": 0.085084,
       "digest": "650a2f7f30855be8"
     },
     {
       "impl": "crypto/sha3 (256)",
       "bytes": 65536,
-      "ms": 0.070625,
+      "ms": 0.071125,
       "digest": "84e690f9961ac8a4"
     },
     {
       "impl": "turboblake",
       "bytes": 1048576,
-      "ms": 0.139041,
+      "ms": 0.1275,
       "digest": "6fbaf80bd5940fc4"
     },
     {
       "impl": "lukechampine.com/blake3",
       "bytes": 1048576,
-      "ms": 0.180292,
+      "ms": 0.163709,
       "digest": "6fbaf80bd5940fc4"
     },
     {
       "impl": "github.com/zeebo/blake3",
       "bytes": 1048576,
-      "ms": 1.474375,
+      "ms": 1.408291,
       "digest": "6fbaf80bd5940fc4"
     },
     {
       "impl": "crypto/sha256",
       "bytes": 1048576,
-      "ms": 0.367708,
+      "ms": 0.366041,
       "digest": "f5600770a8695a85"
     },
     {
       "impl": "crypto/sha512",
       "bytes": 1048576,
-      "ms": 0.690208,
+      "ms": 0.649375,
       "digest": "cd413518ca0383b2"
     },
     {
       "impl": "crypto/sha1",
       "bytes": 1048576,
-      "ms": 0.354459,
+      "ms": 0.353708,
       "digest": "59656b1808e5e200"
     },
     {
       "impl": "crypto/md5",
       "bytes": 1048576,
-      "ms": 1.320875,
+      "ms": 1.302291,
       "digest": "8f82ce4cfc5debdf"
     },
     {
       "impl": "x/crypto/blake2b",
       "bytes": 1048576,
-      "ms": 1.131291,
+      "ms": 1.131,
       "digest": "30ae8470cc761c06"
     },
     {
       "impl": "x/crypto/blake2s",
       "bytes": 1048576,
-      "ms": 1.794791,
+      "ms": 1.697625,
       "digest": "9d6544ce973125b1"
     },
     {
       "impl": "crypto/sha3 (256)",
       "bytes": 1048576,
-      "ms": 1.223209,
+      "ms": 1.172459,
       "digest": "51bbab928e79a870"
     },
     {
       "impl": "turboblake",
       "bytes": 16777216,
-      "ms": 1.076541,
+      "ms": 0.708542,
       "digest": "4f9c38bd6b77a54e"
     },
     {
       "impl": "lukechampine.com/blake3",
       "bytes": 16777216,
-      "ms": 1.773167,
+      "ms": 0.994709,
       "digest": "4f9c38bd6b77a54e"
     },
     {
       "impl": "github.com/zeebo/blake3",
       "bytes": 16777216,
-      "ms": 25.913667,
+      "ms": 22.108,
       "digest": "4f9c38bd6b77a54e"
     },
     {
       "impl": "crypto/sha256",
       "bytes": 16777216,
-      "ms": 6.173,
+      "ms": 5.652,
       "digest": "136c0a30d6325e8c"
     },
     {
       "impl": "crypto/sha512",
       "bytes": 16777216,
-      "ms": 11.105083,
+      "ms": 10.282791,
       "digest": "88eb65d439b60fae"
     },
     {
       "impl": "crypto/sha1",
       "bytes": 16777216,
-      "ms": 6.310834,
+      "ms": 5.64775,
       "digest": "d1348fbed811e92c"
     },
     {
       "impl": "crypto/md5",
       "bytes": 16777216,
-      "ms": 23.020791,
+      "ms": 20.756209,
       "digest": "1ce8601272deff63"
     },
     {
       "impl": "x/crypto/blake2b",
       "bytes": 16777216,
-      "ms": 20.99525,
+      "ms": 16.199,
       "digest": "31b39fb45789fbe7"
     },
     {
       "impl": "x/crypto/blake2s",
       "bytes": 16777216,
-      "ms": 31.235875,
+      "ms": 25.392833,
       "digest": "f400a85f4f1e2663"
     },
     {
       "impl": "crypto/sha3 (256)",
       "bytes": 16777216,
-      "ms": 21.671041,
+      "ms": 18.742291,
       "digest": "df0a5b3fb9589168"
     },
     {
       "impl": "turboblake",
       "bytes": 268435456,
-      "ms": 14.0175,
+      "ms": 10.438375,
       "digest": "ec510ebc356e96a9"
     },
     {
       "impl": "lukechampine.com/blake3",
       "bytes": 268435456,
-      "ms": 15.581459,
+      "ms": 11.322791,
       "digest": "ec510ebc356e96a9"
     },
     {
       "impl": "github.com/zeebo/blake3",
       "bytes": 268435456,
-      "ms": 484.441125,
+      "ms": 335.000708,
       "digest": "ec510ebc356e96a9"
     },
     {
       "impl": "crypto/sha256",
       "bytes": 268435456,
-      "ms": 104.733625,
+      "ms": 91.368375,
       "digest": "61cd0b906732e749"
     },
     {
       "impl": "crypto/sha512",
       "bytes": 268435456,
-      "ms": 209.826542,
+      "ms": 162.471041,
       "digest": "dc2ff14af492fcca"
     },
     {
       "impl": "crypto/sha1",
       "bytes": 268435456,
-      "ms": 113.90225,
+      "ms": 90.272708,
       "digest": "bc52719fc9db335e"
     },
     {
       "impl": "crypto/md5",
       "bytes": 268435456,
-      "ms": 404.178625,
+      "ms": 324.491917,
       "digest": "18c3ab4d53c7c0c1"
     },
     {
       "impl": "x/crypto/blake2b",
       "bytes": 268435456,
-      "ms": 344.297125,
+      "ms": 252.300625,
       "digest": "982126016203e0b9"
     },
     {
       "impl": "x/crypto/blake2s",
       "bytes": 268435456,
-      "ms": 544.696583,
+      "ms": 410.173417,
       "digest": "b977cbb038a492e7"
     },
     {
       "impl": "crypto/sha3 (256)",
       "bytes": 268435456,
-      "ms": 380.399459,
+      "ms": 289.96125,
       "digest": "6085c136429b569d"
     },
     {
       "impl": "turboblake",
       "bytes": 1073741824,
-      "ms": 37.45625,
+      "ms": 31.701292,
       "digest": "b6e2b68c4439bd98"
     },
     {
       "impl": "lukechampine.com/blake3",
       "bytes": 1073741824,
-      "ms": 39.500334,
+      "ms": 41.403125,
       "digest": "b6e2b68c4439bd98"
     },
     {
       "impl": "github.com/zeebo/blake3",
       "bytes": 1073741824,
-      "ms": 1297.594667,
+      "ms": 1339.626917,
       "digest": "b6e2b68c4439bd98"
     },
     {
       "impl": "crypto/sha256",
       "bytes": 1073741824,
-      "ms": 385.850167,
+      "ms": 348.867708,
       "digest": "18ddfccdc445117d"
     },
     {
       "impl": "crypto/sha512",
       "bytes": 1073741824,
-      "ms": 679.705459,
+      "ms": 633.487375,
       "digest": "deff23d71be7328a"
     },
     {
       "impl": "crypto/sha1",
       "bytes": 1073741824,
-      "ms": 381.898375,
+      "ms": 347.226208,
       "digest": "2502066cb224af9e"
     },
     {
       "impl": "crypto/md5",
       "bytes": 1073741824,
-      "ms": 1361.81,
+      "ms": 1290.126041,
       "digest": "1bfb38f0e6f16404"
     },
     {
       "impl": "x/crypto/blake2b",
       "bytes": 1073741824,
-      "ms": 929.284708,
+      "ms": 999.32425,
       "digest": "6960ce8e9feb92df"
     },
     {
       "impl": "x/crypto/blake2s",
       "bytes": 1073741824,
-      "ms": 1395.51475,
+      "ms": 1637.03375,
       "digest": "b0aeabb25f4ff27f"
     },
     {
       "impl": "crypto/sha3 (256)",
       "bytes": 1073741824,
-      "ms": 1143.992875,
+      "ms": 1143.99925,
       "digest": "dcf9468168969f43"
     }
   ]

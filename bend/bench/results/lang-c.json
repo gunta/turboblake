@@ -44,85 +44,85 @@
     {
       "impl": "official C",
       "bytes": 262144,
-      "ms": 0.11,
+      "ms": 0.111,
       "digest": "2932311ee947b44f"
     },
     {
       "impl": "libturboblake",
       "bytes": 262144,
-      "ms": 0.059,
+      "ms": 0.053,
       "digest": "2932311ee947b44f"
     },
     {
       "impl": "official C",
       "bytes": 1048576,
-      "ms": 0.441,
+      "ms": 0.457,
       "digest": "6fbaf80bd5940fc4"
     },
     {
       "impl": "libturboblake",
       "bytes": 1048576,
-      "ms": 0.087,
+      "ms": 0.105,
       "digest": "6fbaf80bd5940fc4"
     },
     {
       "impl": "official C",
       "bytes": 4194304,
-      "ms": 1.919,
+      "ms": 2.047,
       "digest": "46e2c11c566b113f"
     },
     {
       "impl": "libturboblake",
       "bytes": 4194304,
-      "ms": 0.272,
+      "ms": 0.206,
       "digest": "46e2c11c566b113f"
     },
     {
       "impl": "official C",
       "bytes": 16777216,
-      "ms": 7.684,
+      "ms": 7.815,
       "digest": "4f9c38bd6b77a54e"
     },
     {
       "impl": "libturboblake",
       "bytes": 16777216,
-      "ms": 1.034,
+      "ms": 0.689,
       "digest": "4f9c38bd6b77a54e"
     },
     {
       "impl": "official C",
       "bytes": 67108864,
-      "ms": 30.518,
+      "ms": 32.17,
       "digest": "c0035488215947de"
     },
     {
       "impl": "libturboblake",
       "bytes": 67108864,
-      "ms": 2.92,
+      "ms": 2.771,
       "digest": "c0035488215947de"
     },
     {
       "impl": "official C",
       "bytes": 268435456,
-      "ms": 131.137,
+      "ms": 121.785,
       "digest": "ec510ebc356e96a9"
     },
     {
       "impl": "libturboblake",
       "bytes": 268435456,
-      "ms": 13.642,
+      "ms": 9.024,
       "digest": "ec510ebc356e96a9"
     },
     {
       "impl": "official C",
       "bytes": 1073741824,
-      "ms": 492.96,
+      "ms": 490.733,
       "digest": "b6e2b68c4439bd98"
     },
     {
       "impl": "libturboblake",
       "bytes": 1073741824,
-      "ms": 39.839,
+      "ms": 46.584,
       "digest": "b6e2b68c4439bd98"
     }
   ]

@@ -8,7 +8,7 @@ require (
 	github.com/gunta/turboblake/bend/go v0.0.0-00010101000000-000000000000
 	github.com/zeebo/blake3 v0.2.4
 	golang.org/x/crypto v0.58.0
-	lukechampine.com/blake3 v1.4.1
+	lukechampine.com/blake3 v1.5.3
 )
 
 require (

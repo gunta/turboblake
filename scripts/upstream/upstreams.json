@@ -48,7 +48,7 @@
   "go-lukechampine": {
     "kind": "api",
     "repo": "https://github.com/lukechampine/blake3",
-    "pin": "v1.4.1",
+    "pin": "v1.5.3",
     "tags": "^v\\d+\\.\\d+\\.\\d+$",
     "why": "bend/go (github.com/gunta/turboblake/bend/go) has lukechampine.com/blake3's API; the bench races it.",
     "watch": {
@@ -56,7 +56,12 @@
       "!*_test.go": "",
       "go.mod": "the Go version it needs"
     },
-    "mirrors": ["bend/go/blake3.go", "bend/go/blake3_test.go", "bend/go/go.mod", "bend/go/bench/go.mod"]
+    "mirrors": [
+      "bend/go/blake3.go",
+      "bend/go/blake3_test.go",
+      "bend/go/go.mod",
+      "bend/go/bench/go.mod"
+    ]
   },
   "go-zeebo": {
     "kind": "api",
@@ -70,7 +75,11 @@
       "!internal/*": "",
       "go.mod": "the Go version it needs"
     },
-    "mirrors": ["bend/go/zeebo/blake3.go", "bend/go/go.mod", "bend/go/bench/go.mod"]
+    "mirrors": [
+      "bend/go/zeebo/blake3.go",
+      "bend/go/go.mod",
+      "bend/go/bench/go.mod"
+    ]
   },
   "noble-hashes": {
     "kind": "api",
@@ -84,7 +93,13 @@
       "src/utils.ts": "the hash interface (create, update, digest, clone, destroy)",
       "package.json": "exports and engines"
     },
-    "mirrors": ["bend/node/api.js", "bend/node/index.js", "bend/node/index.d.ts", "bend/node/js/index.js", "bend/node/package.json"]
+    "mirrors": [
+      "bend/node/api.js",
+      "bend/node/index.js",
+      "bend/node/index.d.ts",
+      "bend/node/js/index.js",
+      "bend/node/package.json"
+    ]
   },
   "bend2": {
     "kind": "toolchain",

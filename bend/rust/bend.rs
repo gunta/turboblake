@@ -1,26 +1,16 @@
-//! The Bend engine, for big subtrees.
+//! Parallel engine and fast paths for turboblake.
 //!
-//! This crate is the official `blake3` crate with one hook:
-//! `compress_subtree_to_parent_node`, the work `Hasher::update` (and
-//! `hash`, and `update_rayon`) does for a subtree of two chunks or more,
-//! asks this module first. A subtree big enough to beat the trip goes to the
-//! Bend engine (bend/lib/engine.bend, compiled from `csrc/engine.c`), which
-//! runs on a thread of its own for the life of the process and hashes it on
-//! every core. Everything else is upstream's code.
-//!
-//! The engine's work: spans of at most 1 GiB (whole subtrees but the last),
-//! each answered with its chaining value. Here they merge, as parent nodes,
-//! into the two child CVs upstream expects, exactly as `turboblake.c` does
-//! for the C library.
-//!
-//! [`hash_files`] is the engine's other job, turboblake's fast path.
-//!
-//! Environment: `TURBOBLAKE=0` turns it off, `TURBOBLAKE_MIN=<bytes>` sets
-//! the smallest subtree it takes (otherwise calibrated at the first big
-//! one), `TURBOBLAKE_THREADS=<n>` caps its threads, `TURBOBLAKE_TRACE=1`
-//! prints what it did.
+//! - In-memory subtrees (`subtree`) and XOF (`xof_many`) run through a
+//!   zero-copy, sub-10 us atomic work-claiming C pool over 8-way NEON (ARM64)
+//!   or AVX-512/AVX2/SSE4.1 (x86-64) — zero memory copies, full 64-bit chunk
+//!   counters, all modes (default, keyed, derive-key), and native Metal/CUDA
+//!   GPU acceleration for GPU-accessible buffers.
+//! - [`hash_files`] uses the Bend2 engine for multi-file batches and uncached
+//!   multi-GB streaming at SSD speed.
+//! - [`hash_file_xof`] hashes large cached regular files via L2-hot 512 KiB
+//!   parallel `pread` without `mmap`, page faults, or `munmap`.
 
-use crate::Hash;
+use crate::{Hash, Hasher, OutputReader};
 use std::io;
 use std::path::Path;
 
@@ -43,7 +33,14 @@ pub fn hash_files(paths: &[&Path]) -> Option<Vec<io::Result<Hash>>> {
         let ptrs: Vec<*const core::ffi::c_char> = c.iter().map(|s| s.as_ptr()).collect();
         let mut out = vec![[0u8; 32]; paths.len()];
         let mut err = vec![0i32; paths.len()];
-        let ok = unsafe { engine::b3e_files(paths.len() as u32, ptrs.as_ptr(), out.as_mut_ptr(), err.as_mut_ptr()) };
+        let ok = unsafe {
+            engine::b3e_files(
+                paths.len() as u32,
+                ptrs.as_ptr(),
+                out.as_mut_ptr(),
+                err.as_mut_ptr(),
+            )
+        };
         if ok != 1 {
             return None;
         }
@@ -52,7 +49,10 @@ pub fn hash_files(paths: &[&Path]) -> Option<Vec<io::Result<Hash>>> {
                 .zip(err)
                 .map(|(h, e)| match e {
                     0 => Ok(Hash::from_bytes(h)),
-                    -1 => Err(io::Error::new(io::ErrorKind::Unsupported, "not a regular file")),
+                    -1 => Err(io::Error::new(
+                        io::ErrorKind::Unsupported,
+                        "not a regular file",
+                    )),
                     e => Err(io::Error::from_raw_os_error(e)),
                 })
                 .collect(),
@@ -87,203 +87,246 @@ pub fn cached(path: &Path) -> Option<bool> {
     }
 }
 
+/// Hashes a regular file of at least 2 MiB using L2-hot parallel `pread` (zero
+/// `mmap`, zero page faults, zero `munmap`), returning an `OutputReader` with
+/// the key and mode of `base` (works for default, keyed, derive-key, `--length`,
+/// `--seek`, `--raw`, and `--no-mmap`). Returns `Ok(None)` when the file is
+/// smaller than 2 MiB, not a regular file, or the pool is unavailable.
+pub fn hash_file_xof(base: &Hasher, path: &Path) -> io::Result<Option<OutputReader>> {
+    #[cfg(all(turboblake, unix))]
+    {
+        use std::fs::File;
+        use std::os::fd::AsRawFd;
+        let file = File::open(path)?;
+        let meta = file.metadata()?;
+        if !meta.is_file() || meta.len() < (2 << 20) {
+            return Ok(None);
+        }
+        let mut pair = [0u8; crate::BLOCK_LEN];
+        let rc = unsafe {
+            engine::tb_crate_hash_fd_subtree(
+                file.as_raw_fd(),
+                meta.len(),
+                base.key.as_ptr(),
+                base.chunk_state.flags,
+                pair.as_mut_ptr(),
+            )
+        };
+        if rc == 0 {
+            let output = crate::parent_node_output(
+                &pair[..32].try_into().unwrap(),
+                &pair[32..].try_into().unwrap(),
+                &base.key,
+                base.chunk_state.flags,
+                base.chunk_state.platform,
+            );
+            return Ok(Some(OutputReader::new(output)));
+        }
+        if rc > 0 {
+            return Err(io::Error::from_raw_os_error(rc));
+        }
+        Ok(None)
+    }
+    #[cfg(not(all(turboblake, unix)))]
+    {
+        let _ = (base, path);
+        Ok(None)
+    }
+}
+
 #[cfg(turboblake)]
-pub(crate) use engine::subtree;
+pub(crate) use engine::{subtree, xof_many};
 
 #[cfg(turboblake)]
 mod engine {
-use crate::platform::Platform;
-use crate::{BLOCK_LEN, CHUNK_LEN, CVWords, IV, OUT_LEN, PARENT};
-use core::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Once;
-use std::time::Instant;
+    use crate::platform::Platform;
+    use crate::{BLOCK_LEN, CHUNK_LEN, CVWords};
 
-unsafe extern "C" {
-    fn b3e_hash(n: u32, p: *const *const u8, len: *const u64, cb: *const u64, out: *mut [u8; 32]) -> i32;
-    fn b3e_hash_k(
-        n: u32,
-        p: *const *const u8,
-        len: *const u64,
-        cb: *const u64,
-        key: *const u32,
-        kf: u32,
-        out: *mut [u8; 32],
-    ) -> i32;
-    fn b3e_inside(p: *const u8, len: u64) -> i32;
-    fn b3e_start() -> i32;
-    fn b3e_window() -> Option<core::ptr::NonNull<u8>>;
-    pub(super) fn b3e_files(n: u32, paths: *const *const core::ffi::c_char, out: *mut [u8; 32], err: *mut i32) -> i32;
-    pub(super) fn b3e_cached(path: *const core::ffi::c_char) -> i32;
-}
-
-const SPAN_MAX: usize = 1 << 30;
-const SPAN_COPY: usize = 64 << 20;
-const RAYON_MAX: usize = 16 << 20;
-const PROBE: usize = 256 * 1024;
-const UNSET: usize = usize::MAX - 1;
-
-static MIN: AtomicUsize = AtomicUsize::new(UNSET);
-static CALIBRATE: Once = Once::new();
-
-fn fixed_min() -> Option<usize> {
-    if std::env::var("TURBOBLAKE").as_deref() == Ok("0") {
-        return Some(usize::MAX);
+    unsafe extern "C" {
+        fn tb_crate_subtree(
+            input: *const u8,
+            input_len: usize,
+            key: *const u32,
+            chunk_counter: u64,
+            flags: u8,
+            out: *mut u8,
+        ) -> i32;
+        fn tb_crate_xof_many(
+            cv: *const u32,
+            block: *const u8,
+            block_len: u8,
+            counter: u64,
+            flags: u8,
+            out: *mut u8,
+            outblocks: usize,
+        );
+        pub(super) fn tb_crate_hash_fd_subtree(
+            fd: i32,
+            file_len: u64,
+            key: *const u32,
+            flags: u8,
+            out: *mut u8,
+        ) -> i32;
+        pub(super) fn b3e_files(
+            n: u32,
+            paths: *const *const core::ffi::c_char,
+            out: *mut [u8; 32],
+            err: *mut i32,
+        ) -> i32;
+        pub(super) fn b3e_cached(path: *const core::ffi::c_char) -> i32;
     }
-    std::env::var("TURBOBLAKE_MIN")
-        .ok()
-        .and_then(|m| m.parse::<usize>().ok())
-        .filter(|&m| m >= 2 * CHUNK_LEN)
-}
 
-// The engine costs a fixed O per job (waking its threads), then runs ~10x
-// the one-thread SIMD rate R; it takes subtrees from 2 * O * R bytes.
-fn calibrate(input: &[u8], platform: Platform) -> usize {
-    let mut o = f64::MAX;
-    let mut cv = [[0u8; 32]; 1];
-    let p = [input.as_ptr()];
-    let len = [2 * CHUNK_LEN as u64];
-    let cb = [0u64];
-    for _ in 0..4 {
-        let t = Instant::now();
-        if unsafe { b3e_hash(1, p.as_ptr(), len.as_ptr(), cb.as_ptr(), cv.as_mut_ptr()) } != 1 {
-            return usize::MAX;
+    pub(crate) fn subtree(
+        input: &[u8],
+        key: &CVWords,
+        chunk_counter: u64,
+        flags: u8,
+        _platform: Platform,
+        _rayon: bool,
+    ) -> Option<[u8; BLOCK_LEN]> {
+        // Memory the GPU was given goes there first (gpu.rs)
+        #[cfg(turboblake_gpu)]
+        if let Some(pair) = crate::gpu::subtree(input, key, chunk_counter, flags) {
+            return Some(pair);
         }
-        o = o.min(t.elapsed().as_secs_f64());
+        if input.len() <= CHUNK_LEN {
+            return None;
+        }
+        let mut out = [0u8; BLOCK_LEN];
+        let ok = unsafe {
+            tb_crate_subtree(
+                input.as_ptr(),
+                input.len(),
+                key.as_ptr(),
+                chunk_counter,
+                flags,
+                out.as_mut_ptr(),
+            )
+        };
+        if ok == 1 { Some(out) } else { None }
     }
-    let mut r = f64::MAX;
-    let mut cvs = [0u8; crate::platform::MAX_SIMD_DEGREE_OR_2 * OUT_LEN];
-    for _ in 0..2 {
-        let t = Instant::now();
-        crate::compress_subtree_wide::<crate::join::SerialJoin>(
-            &input[..PROBE],
-            IV,
-            0,
-            0,
-            platform,
-            &mut cvs,
-        );
-        r = r.min(t.elapsed().as_secs_f64());
-    }
-    let min = (2.0 * o * (PROBE as f64 / r)).clamp(64.0 * 1024.0, 64.0 * 1024.0 * 1024.0) as usize;
-    if std::env::var_os("TURBOBLAKE_TRACE").is_some() {
-        eprintln!(
-            "turboblake: engine {:.1} us a job, Rust {:.2} GB/s: subtrees from {} bytes",
-            o * 1e6,
-            PROBE as f64 / r / 1e9,
-            min
-        );
-    }
-    min
-}
 
-fn min_len(input: &[u8], platform: Platform) -> usize {
-    let m = MIN.load(Ordering::Relaxed);
-    if m != UNSET {
-        return m;
+    pub(crate) fn xof_many(
+        cv: &CVWords,
+        block: &[u8; BLOCK_LEN],
+        block_len: u8,
+        counter: u64,
+        flags: u8,
+        out: &mut [u8],
+    ) {
+        let outblocks = out.len() / BLOCK_LEN;
+        if outblocks == 0 {
+            return;
+        }
+        unsafe {
+            tb_crate_xof_many(
+                cv.as_ptr(),
+                block.as_ptr(),
+                block_len,
+                counter,
+                flags,
+                out.as_mut_ptr(),
+                outblocks,
+            );
+        }
     }
-    if let Some(f) = fixed_min() {
-        MIN.store(f, Ordering::Relaxed);
-        return f;
-    }
-    if input.len() < PROBE {
-        return usize::MAX;
-    }
-    CALIBRATE.call_once(|| MIN.store(calibrate(input, platform), Ordering::Relaxed));
-    MIN.load(Ordering::Relaxed)
-}
 
-fn parent(key: &CVWords, flags: u8, l: &[u8; 32], r: &[u8; 32], platform: Platform) -> [u8; 32] {
-    let mut block = [0u8; BLOCK_LEN];
-    block[..32].copy_from_slice(l);
-    block[32..].copy_from_slice(r);
-    let mut cv = *key;
-    platform.compress_in_place(&mut cv, &block, BLOCK_LEN as u8, 0, flags | PARENT);
-    crate::platform::le_bytes_from_words_32(&cv)
-}
+    // Dispatch callbacks for non-NEON Unix targets (x86-64 AVX-512/AVX2/SSE4.1/SSE2).
+    #[cfg(not(blake3_neon))]
+    #[unsafe(no_mangle)]
+    pub extern "C" fn tb_rust_hash_many(
+        inputs: *const *const u8,
+        num_inputs: usize,
+        blocks: usize,
+        key: *const u32,
+        counter: u64,
+        increment_counter: bool,
+        flags: u8,
+        flags_start: u8,
+        flags_end: u8,
+        out: *mut u8,
+    ) {
+        let platform = Platform::detect();
+        let inc = if increment_counter {
+            crate::IncrementCounter::Yes
+        } else {
+            crate::IncrementCounter::No
+        };
+        let key_ref = unsafe { &*(key as *const CVWords) };
+        let out_slice = unsafe { core::slice::from_raw_parts_mut(out, num_inputs * crate::OUT_LEN) };
+        if blocks == CHUNK_LEN / BLOCK_LEN {
+            let ptrs = unsafe { core::slice::from_raw_parts(inputs as *const &[u8; CHUNK_LEN], num_inputs) };
+            platform.hash_many(ptrs, key_ref, counter, inc, flags, flags_start, flags_end, out_slice);
+        } else if blocks == 1 {
+            let ptrs = unsafe { core::slice::from_raw_parts(inputs as *const &[u8; BLOCK_LEN], num_inputs) };
+            platform.hash_many(ptrs, key_ref, counter, inc, flags, flags_start, flags_end, out_slice);
+        } else {
+            for i in 0..num_inputs {
+                let mut cv = *key_ref;
+                let mut bf = flags | flags_start;
+                let p = unsafe { *inputs.add(i) };
+                let c = if increment_counter { counter + i as u64 } else { counter };
+                for b in 0..blocks {
+                    if b + 1 == blocks {
+                        bf |= flags_end;
+                    }
+                    let blk = unsafe { &*(p.add(b * BLOCK_LEN) as *const [u8; BLOCK_LEN]) };
+                    platform.compress_in_place(&mut cv, blk, BLOCK_LEN as u8, c, bf);
+                    bf = flags;
+                }
+                let dst = &mut out_slice[i * 32..(i + 1) * 32];
+                dst.copy_from_slice(&crate::platform::le_bytes_from_words_32(&cv));
+            }
+        }
+    }
 
-// Merges span CVs as BLAKE3's left-full tree.
-fn merge(key: &CVWords, flags: u8, cvs: &[[u8; 32]], platform: Platform) -> [u8; 32] {
-    if cvs.len() == 1 {
-        return cvs[0];
+    #[cfg(not(blake3_neon))]
+    #[unsafe(no_mangle)]
+    pub extern "C" fn tb_rust_compress_in_place(
+        cv: *mut u32,
+        block: *const u8,
+        block_len: u8,
+        counter: u64,
+        flags: u8,
+    ) {
+        let platform = Platform::detect();
+        unsafe {
+            platform.compress_in_place(
+                &mut *(cv as *mut CVWords),
+                &*(block as *const [u8; BLOCK_LEN]),
+                block_len,
+                counter,
+                flags,
+            );
+        }
     }
-    let mut p = 1;
-    while p * 2 <= cvs.len() - 1 {
-        p *= 2;
-    }
-    let l = merge(key, flags, &cvs[..p], platform);
-    let r = merge(key, flags, &cvs[p..], platform);
-    parent(key, flags, &l, &r, platform)
-}
 
-/// The two child CVs of `input` (2+ chunks, any length) as a subtree from
-/// `chunk_counter`, hashed by the engine; `None` when upstream's code should
-/// hash it (too small to beat the trip, no engine, or a rayon caller whose
-/// input the engine would have to copy).
-pub(crate) fn subtree(
-    input: &[u8],
-    key: &CVWords,
-    chunk_counter: u64,
-    flags: u8,
-    platform: Platform,
-    rayon: bool,
-) -> Option<[u8; BLOCK_LEN]> {
-    // memory the GPU was given goes there first (gpu.rs)
-    #[cfg(turboblake_gpu)]
-    if let Some(pair) = crate::gpu::subtree(input, key, chunk_counter, flags) {
-        return Some(pair);
+    #[cfg(not(blake3_neon))]
+    #[unsafe(no_mangle)]
+    pub extern "C" fn tb_rust_xof_many_serial(
+        cv: *const u32,
+        block: *const u8,
+        block_len: u8,
+        mut counter: u64,
+        flags: u8,
+        out: *mut u8,
+        outblocks: usize,
+    ) {
+        let platform = Platform::detect();
+        let cv_ref = unsafe { &*(cv as *const CVWords) };
+        let blk_ref = unsafe { &*(block as *const [u8; BLOCK_LEN]) };
+        let out_slice = unsafe { core::slice::from_raw_parts_mut(out, outblocks * BLOCK_LEN) };
+        #[cfg(all(blake3_avx512_ffi, unix, any(target_arch = "x86", target_arch = "x86_64")))]
+        if matches!(platform, Platform::AVX512) {
+            unsafe {
+                crate::avx512::xof_many(cv_ref, blk_ref, block_len, counter, flags, out_slice);
+            }
+            return;
+        }
+        for out_block in out_slice.chunks_exact_mut(BLOCK_LEN) {
+            let arr: &mut [u8; BLOCK_LEN] = out_block.try_into().unwrap();
+            *arr = platform.compress_xof(cv_ref, blk_ref, block_len, counter, flags);
+            counter += 1;
+        }
     }
-    if input.len() <= CHUNK_LEN || input.len() < min_len(input, platform) {
-        return None;
-    }
-    // Spans the engine reads in place are up to 1 GiB; copied ones 64 MiB,
-    // so their copies overlap the hashing of the ones before. Against rayon
-    // on every core the engine wins only reading in place, in the default
-    // mode (its keyed tree runs ~2.3x slower per core), and up to 16 MiB: a
-    // job after the engine has idled pays up to ~1 ms waking it, which
-    // loses 32-64 MiB to rayon. A rayon caller keeps the rest (ADR 0016).
-    let left = crate::hazmat::left_subtree_len(input.len() as u64) as usize;
-    let whole = input.len() - input.len() % 64;
-    // The window is known once the engine runs, and on macOS before: its
-    // heap goes in the room reserved when the library loaded. Elsewhere a
-    // rayon caller starts the engine to find out (the heap goes near the
-    // first input); on macOS one whose input lies outside never does.
-    let inside = |p: *const u8| unsafe { b3e_inside(p, whole as u64) } != 0;
-    let unknown = unsafe { b3e_window() }.is_none() && !cfg!(target_os = "macos");
-    let inside = inside(input.as_ptr())
-        || (rayon && unknown && unsafe { b3e_start() } == 1 && inside(input.as_ptr()));
-    if rayon && (!inside || flags != 0 || input.len() > RAYON_MAX) {
-        return None;
-    }
-    let most = if inside { SPAN_MAX } else { SPAN_COPY };
-    let span = left.min(most);
-    let nl = left / span;
-    let n = nl + (input.len() - left).div_ceil(span);
-    // Every mode (key and flags), and 64-bit chunk counters: each span keeps
-    // its counter's high word, since a subtree's counter is a multiple of its
-    // size, so spans (powers of two of at most 2^20 chunks) start at multiples
-    // of theirs and none crosses a multiple of 2^32.
-    if chunk_counter % (span / CHUNK_LEN) as u64 != 0 {
-        return None;
-    }
-    let mut p = Vec::with_capacity(n);
-    let mut len = Vec::with_capacity(n);
-    let mut cb = Vec::with_capacity(n);
-    for i in 0..n {
-        let at = i * span;
-        p.push(input[at..].as_ptr());
-        len.push((input.len() - at).min(span) as u64);
-        cb.push(chunk_counter + (at / CHUNK_LEN) as u64);
-    }
-    let mut cvs = vec![[0u8; 32]; n];
-    let ok = unsafe {
-        b3e_hash_k(n as u32, p.as_ptr(), len.as_ptr(), cb.as_ptr(), key.as_ptr(), flags as u32, cvs.as_mut_ptr())
-    };
-    if ok != 1 {
-        return None;
-    }
-    let mut out = [0u8; BLOCK_LEN];
-    out[..32].copy_from_slice(&merge(key, flags, &cvs[..nl], platform));
-    out[32..].copy_from_slice(&merge(key, flags, &cvs[nl..], platform));
-    Some(out)
-}
 }

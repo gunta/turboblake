@@ -27,8 +27,12 @@ for f in "$root"/c/blake3*.c "$root"/c/blake3*.h "$root"/c/blake3*.S "$root"/c/b
   cp "$f" "$out/c/"
 done
 rm -f "$out/c/blake3_tbb.cpp"
+# turboblake: 8-way NEON + 8-way NEON XOF
+cp "$root/bend/lib/blake3_neon.c" "$out/c/blake3_neon.c"
 cp "$root"/reference_impl/Cargo.toml "$root"/reference_impl/reference_impl.rs "$out/reference_impl/"
 cp "$root/bend/lib/csrc/engine.c" "$out/csrc/engine.c"
+cp "$root/bend/lib/turboblake_pool.h" "$out/csrc/turboblake_pool.h"
+cp "$here/turboblake_pool.c" "$out/csrc/turboblake_pool.c"
 for f in turboblake_gpu.c turboblake_gpu.h turboblake_kernels.h b3core.h; do
   cp "$root/bend/lib/csrc/$f" "$out/csrc/$f"
 done

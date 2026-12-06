@@ -139,9 +139,22 @@ static napi_value js_hash(napi_env env, napi_callback_info info) {
   size_t argc = 2;
   napi_value argv[2];
   CHECK(napi_get_cb_info(env, info, &argc, argv, NULL, NULL));
+  if (argc != 2) {
+    return NULL;
+  }
   void *data, *out;
   size_t len, olen;
-  if (argc != 2 || !bytes_of(env, argv[0], &data, &len) || !bytes_of(env, argv[1], &out, &olen)) {
+  napi_typedarray_type t;
+  if (napi_get_typedarray_info(env, argv[0], &t, &len, &data, NULL, NULL) == napi_ok &&
+      t == napi_uint8_array) {
+    // fast path: Uint8Array input
+  } else if (!bytes_of(env, argv[0], &data, &len)) {
+    return NULL;
+  }
+  if (napi_get_typedarray_info(env, argv[1], &t, &olen, &out, NULL, NULL) == napi_ok &&
+      t == napi_uint8_array) {
+    // fast path: Uint8Array output
+  } else if (!bytes_of(env, argv[1], &out, &olen)) {
     return NULL;
   }
   blake3_hasher h;

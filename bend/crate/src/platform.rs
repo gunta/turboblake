@@ -10,7 +10,7 @@ cfg_if::cfg_if! {
             }
         }
     } else if #[cfg(blake3_neon)] {
-        pub const MAX_SIMD_DEGREE: usize = 4;
+        pub const MAX_SIMD_DEGREE: usize = 8;
     } else if #[cfg(blake3_wasm32_simd)] {
         pub const MAX_SIMD_DEGREE: usize = 4;
     } else {
@@ -32,7 +32,7 @@ cfg_if::cfg_if! {
             }
         }
     } else if #[cfg(blake3_neon)] {
-        pub const MAX_SIMD_DEGREE_OR_2: usize = 4;
+        pub const MAX_SIMD_DEGREE_OR_2: usize = 8;
     } else if #[cfg(blake3_wasm32_simd)] {
         pub const MAX_SIMD_DEGREE_OR_2: usize = 4;
     } else {
@@ -111,7 +111,7 @@ impl Platform {
             #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
             Platform::AVX512 => 16,
             #[cfg(blake3_neon)]
-            Platform::NEON => 4,
+            Platform::NEON => 8,
             #[cfg(blake3_wasm32_simd)]
             Platform::WASM32_SIMD => 4,
         };
@@ -324,7 +324,7 @@ impl Platform {
         cv: &CVWords,
         block: &[u8; BLOCK_LEN],
         block_len: u8,
-        mut counter: u64,
+        #[allow(unused_mut)] mut counter: u64,
         flags: u8,
         out: &mut [u8],
     ) {
@@ -333,7 +333,17 @@ impl Platform {
             // The current assembly implementation always outputs at least 1 block.
             return;
         }
+        #[cfg(all(turboblake, feature = "std"))]
+        {
+            crate::bend::xof_many(cv, block, block_len, counter, flags, out);
+            return;
+        }
+        #[allow(unreachable_code)]
         match self {
+            #[cfg(blake3_neon)]
+            Platform::NEON => unsafe {
+                crate::neon::xof_many(cv, block, block_len, counter, flags, out)
+            },
             // Safe because detect() checked for platform support.
             #[cfg(blake3_avx512_ffi)]
             #[cfg(unix)]

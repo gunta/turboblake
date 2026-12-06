@@ -45,13 +45,11 @@ const FEW: usize = 16;
 /// The engine overlaps big files' page faults, one file's with another's:
 /// it takes a few files when, past the biggest, they hold this much.
 const REST: u64 = 32 << 20;
-/// A file from this size, mostly on disk, is streamed by the engine.
-const STREAM: u64 = 256 << 20;
-/// Below this size a file is hashed on one thread while rayon's threads
-/// have not started (starting 18 costs ~0.3 ms, what they save on 1 MiB),
-/// and below `SERIAL_WARM` once they have.
+/// Below this size a single file is read on the stack and hashed on one thread
+/// with 8-way NEON (zero mmap, zero malloc, zero thread spawn).
+const SMALL_FILE: u64 = 2 << 20;
+/// Below this size a read input is hashed on one thread.
 const SERIAL_COLD: u64 = 1 << 20;
-const SERIAL_WARM: u64 = 128 << 10;
 
 /// rayon's threads are running.
 static RAYON: AtomicBool = AtomicBool::new(false);
@@ -69,17 +67,86 @@ pub(crate) fn pool<R: Send>(n: Option<usize>, work: impl FnOnce() -> R + Send) -
     }
 }
 
-/// Upstream's `update_mmap_rayon`, on one thread for a small file.
+/// Reads a small regular file in L1-hot 64 KiB stack chunks and hashes on one
+/// thread (each 64 KiB chunk stays below TB_DEFAULT_MIN, avoiding cold thread
+/// pool creation, mmap/munmap, and heap allocation).
+fn read_small_serial(hasher: &mut blake3::Hasher, file: &mut File) -> io::Result<()> {
+    let mut buf = [0u8; 64 << 10];
+    loop {
+        match file.read(&mut buf) {
+            Ok(0) => return Ok(()),
+            Ok(n) => {
+                hasher.update(&buf[..n]);
+            }
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
+            Err(e) => return Err(e),
+        }
+    }
+}
+
+/// Hashes a file below 2 MiB via L1-hot stack reads (zero mmap/munmap, zero
+/// cold thread spawn), falling back to `update_mmap` for non-regular or larger files.
 pub(crate) fn update_path(hasher: &mut blake3::Hasher, path: &Path) -> io::Result<()> {
-    let serial = if RAYON.load(Ordering::Relaxed) { SERIAL_WARM } else { SERIAL_COLD };
-    match std::fs::metadata(path) {
-        Ok(m) if m.is_file() && m.len() < serial => {
-            hasher.update_mmap(path)?;
+    let mut file = File::open(path)?;
+    let meta = file.metadata()?;
+    if meta.is_file() && meta.len() <= SMALL_FILE {
+        return read_small_serial(hasher, &mut file);
+    }
+    drop(file);
+    hasher.update_mmap(path)?;
+    Ok(())
+}
+
+/// Fast buffered hex output for `--length` (XOF): fills 256 KiB chunks via
+/// parallel SIMD XOF and encodes with a lookup table in one write per chunk,
+/// avoiding upstream's per-64-byte allocation and lock overhead.
+pub(crate) fn write_hex_output(mut output: blake3::OutputReader, args: &Args) -> io::Result<()> {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut rem = args.len();
+    let stdout = io::stdout();
+    let mut out = stdout.lock();
+    if rem <= 64 {
+        let mut raw = [0u8; 64];
+        let mut hex = [0u8; 128];
+        let n = rem as usize;
+        output.fill(&mut raw[..n]);
+        for i in 0..n {
+            hex[2 * i] = HEX[(raw[i] >> 4) as usize];
+            hex[2 * i + 1] = HEX[(raw[i] & 0xf) as usize];
         }
-        _ => {
-            RAYON.store(true, Ordering::Relaxed);
-            hasher.update_mmap_rayon(path)?;
+        out.write_all(&hex[..2 * n])?;
+        return Ok(());
+    }
+    let chunk = (rem as usize).min(256 << 10);
+    let mut raw = vec![0u8; chunk];
+    let mut hex = vec![0u8; chunk * 2];
+    while rem > 0 {
+        let n = (rem as usize).min(raw.len());
+        output.fill(&mut raw[..n]);
+        for i in 0..n {
+            let b = raw[i];
+            hex[2 * i] = HEX[(b >> 4) as usize];
+            hex[2 * i + 1] = HEX[(b & 0xf) as usize];
         }
+        out.write_all(&hex[..2 * n])?;
+        rem -= n as u64;
+    }
+    Ok(())
+}
+
+/// Fast buffered raw output for `--raw --length` (XOF): 256 KiB parallel XOF
+/// chunks instead of `io::copy`'s 8 KiB buffer.
+pub(crate) fn write_raw_output(mut output: blake3::OutputReader, args: &Args) -> io::Result<()> {
+    let mut rem = args.len();
+    let stdout = io::stdout();
+    let mut out = stdout.lock();
+    let chunk = (rem as usize).min(256 << 10);
+    let mut buf = vec![0u8; chunk.max(64)];
+    while rem > 0 {
+        let n = (rem as usize).min(buf.len());
+        output.fill(&mut buf[..n]);
+        out.write_all(&buf[..n])?;
+        rem -= n as u64;
     }
     Ok(())
 }
@@ -205,11 +272,14 @@ pub(crate) fn update_file(hasher: &mut blake3::Hasher, file: File) -> io::Result
 
 /// A file opened for --no-mmap: read as `update_read` reads, from its start.
 #[cfg(unix)]
-pub(crate) fn update_file(hasher: &mut blake3::Hasher, file: File) -> io::Result<()> {
-    if file.metadata()?.is_file() {
+pub(crate) fn update_file(hasher: &mut blake3::Hasher, mut file: File) -> io::Result<()> {
+    let meta = file.metadata()?;
+    if meta.is_file() {
+        if meta.len() <= SMALL_FILE {
+            return read_small_serial(hasher, &mut file);
+        }
         update_read(hasher, Source::At(&file, 0))?;
     } else {
-        let mut file = file;
         update_read(hasher, Source::Seq(&mut file))?;
     }
     Ok(())
@@ -421,20 +491,26 @@ pub(crate) fn checked(path: &Path) -> Option<anyhow::Result<blake3::Hash>> {
 }
 
 /// Whether the engine hashes these files faster than upstream, one by one.
+/// Single files always skip the Bend engine: >= 2 MiB uses parallel L2-hot
+/// `pread` (`hash_file_xof`, zero mmap/page faults/heap zero-fill) and < 2 MiB
+/// uses L1-hot stack reads on one thread.
 fn engine_wins(paths: &[&Path]) -> bool {
+    if paths.len() <= 1 {
+        return false;
+    }
     if paths.len() > FEW {
         return true;
     }
-    let mut sizes: Vec<(u64, &Path)> = paths
+    let mut sizes: Vec<u64> = paths
         .iter()
-        .filter_map(|p| std::fs::metadata(p).ok().filter(|m| m.is_file()).map(|m| (m.len(), *p)))
+        .filter_map(|p| std::fs::metadata(p).ok().filter(|m| m.is_file()).map(|m| m.len()))
         .collect();
-    sizes.sort_by(|a, b| b.0.cmp(&a.0));
-    let Some(&(top, biggest)) = sizes.first() else {
+    sizes.sort_by(|a, b| b.cmp(a));
+    if sizes.len() < 2 {
         return false;
-    };
-    let rest: u64 = sizes[1..].iter().map(|s| s.0).sum();
-    rest >= REST || (top >= STREAM && blake3::bend::cached(biggest) == Some(false))
+    }
+    let rest: u64 = sizes[1..].iter().sum();
+    rest >= REST
 }
 
 /// Prints one file's line from its hash, as `hash_one_input` does.

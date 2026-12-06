@@ -137,6 +137,7 @@ PATCHES = {
          'duct = "1.0.0"\n'),
     ],
     "src/main.rs": [
+        ('use std::cmp;\n', '#[allow(unused_imports)]\nuse std::cmp;\n'),
         ('#[cfg(test)]\nmod unit_tests;\n', '#[cfg(test)]\nmod unit_tests;\n\nmod fast;\n'),
         ('const NAME: &str = "b3sum";\n',
          '// turboblake: messages start with the binary\'s name, "turboblake", or "b3sum"\n'
@@ -144,17 +145,12 @@ PATCHES = {
          'const NAME: &str = env!("CARGO_BIN_NAME");\n'),
         (POOL,
          '    let args = Args::parse()?;\n'
-         '    // turboblake: --num-threads caps the Bend engine\'s threads too, and\n'
-         '    // the library\'s subtree hook stays off: upstream\'s paths here stay\n'
-         '    // upstream\'s, and fast.rs gives the engine what it wins on (a file the\n'
-         '    // hook took would pay the engine\'s start). SAFETY: no other thread runs.\n'
+         '    // turboblake: --num-threads caps our worker pool and the Bend engine.\n'
+         '    // SAFETY: no other thread runs yet.\n'
          '    if let Some(n) = args.num_threads() {\n'
          '        unsafe { std::env::set_var("TURBOBLAKE_THREADS", n.to_string()) };\n'
          '    }\n'
-         '    if std::env::var_os("TURBOBLAKE_MIN").is_none() {\n'
-         '        unsafe { std::env::set_var("TURBOBLAKE_MIN", usize::MAX.to_string()) };\n'
-         '    }\n'
-         '    // turboblake: rayon\'s threads start when a file first needs them\n'
+         '    // turboblake: rayon\'s threads start only if a path needs them\n'
          '    fast::pool(args.num_threads(), || {\n'),
         ('        std::process::exit(if files_failed > 0 { 1 } else { 0 });\n    })\n}\n',
          '        std::process::exit(if files_failed > 0 { 1 } else { 0 });\n    })?\n}\n'),
@@ -179,10 +175,50 @@ PATCHES = {
          '        // (turboblake: big blocks, read while the one before hashes)\n'
          '        fast::update_stdin(&mut hasher)?;\n'),
         ('        hasher.update_reader(File::open(path)?)?;\n',
+         '        if let Some(mut output_reader) = blake3::bend::hash_file_xof(&args.base_hasher, path)? {\n'
+         '            output_reader.set_position(args.seek());\n'
+         '            return Ok(output_reader);\n'
+         '        }\n'
          '        fast::update_file(&mut hasher, File::open(path)?)?;\n'),
         ('        hasher.update_mmap_rayon(path)?;\n',
-         '        // (turboblake: on one thread if it is small)\n'
+         '        // turboblake: L2-hot parallel pread for >= 2 MiB (zero mmap/faults/munmap),\n'
+         '        // or L1-hot stack reads for smaller files.\n'
+         '        if let Some(mut output_reader) = blake3::bend::hash_file_xof(&args.base_hasher, path)? {\n'
+         '            output_reader.set_position(args.seek());\n'
+         '            return Ok(output_reader);\n'
+         '        }\n'
          '        fast::update_path(&mut hasher, path)?;\n'),
+        ('fn write_hex_output(mut output: blake3::OutputReader, args: &Args) -> anyhow::Result<()> {\n'
+         '    // Encoding multiples of the 64 bytes is most efficient.\n'
+         '    // TODO: This computes each output block twice when the --seek argument isn\'t a multiple of 64.\n'
+         '    // We\'ll refactor all of this soon anyway, once SIMD optimizations are available for the XOF.\n'
+         '    let mut len = args.len();\n'
+         '    let mut block = [0; blake3::BLOCK_LEN];\n'
+         '    while len > 0 {\n'
+         '        output.fill(&mut block);\n'
+         '        let hex_str = hex::encode(&block[..]);\n'
+         '        let take_bytes = cmp::min(len, block.len() as u64);\n'
+         '        print!("{}", &hex_str[..2 * take_bytes as usize]);\n'
+         '        len -= take_bytes;\n'
+         '    }\n'
+         '    Ok(())\n'
+         '}\n',
+         'fn write_hex_output(output: blake3::OutputReader, args: &Args) -> anyhow::Result<()> {\n'
+         '    fast::write_hex_output(output, args)?;\n'
+         '    Ok(())\n'
+         '}\n'),
+        ('fn write_raw_output(output: blake3::OutputReader, args: &Args) -> anyhow::Result<()> {\n'
+         '    let mut output = output.take(args.len());\n'
+         '    let stdout = std::io::stdout();\n'
+         '    let mut handler = stdout.lock();\n'
+         '    std::io::copy(&mut output, &mut handler)?;\n'
+         '\n'
+         '    Ok(())\n'
+         '}\n',
+         'fn write_raw_output(output: blake3::OutputReader, args: &Args) -> anyhow::Result<()> {\n'
+         '    fast::write_raw_output(output, args)?;\n'
+         '    Ok(())\n'
+         '}\n'),
         (LOOP, LOOP.replace("        for path in &args.file_args {",
                             "        // turboblake: each input with its hash if the engine took it, and\n"
                             "        // with --recursive the files in the directories given (fast.rs)\n"

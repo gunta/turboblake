@@ -307,6 +307,8 @@ fn build_wasm32_simd() {
 // leaves that out. Without clang the crate builds as upstream's, engine-less.
 fn build_bend_engine() {
     println!("cargo::rerun-if-changed=csrc/engine.c");
+    println!("cargo::rerun-if-changed=csrc/turboblake_pool.c");
+    println!("cargo::rerun-if-changed=csrc/turboblake_pool.h");
     println!("cargo::rerun-if-changed=csrc/turboblake_gpu.c");
     println!("cargo::rerun-if-changed=csrc/turboblake_kernels.h");
     println!("cargo::rerun-if-env-changed=TURBOBLAKE_TARGET_CPU");
@@ -333,15 +335,21 @@ fn build_bend_engine() {
         return;
     }
     let arch = env::var("CARGO_CFG_TARGET_ARCH").unwrap_or_default();
+    let use_neon = (is_arm() && is_neon())
+        || (!is_no_neon() && !is_pure() && is_aarch64() && is_little_endian());
     let mut b = cc::Build::new();
     b.compiler(&cc)
         .file("csrc/engine.c")
+        .file("csrc/turboblake_pool.c")
         .std("c11")
         .opt_level(3)
         .define("BEND_EMBED", None)
         .define("main", "b3e_bend_main")
         .warnings(false)
         .flag("-w");
+    if use_neon {
+        b.define("BLAKE3_USE_NEON", "1");
+    }
     // tuned for the machine that builds, unless cross-compiling
     // TURBOBLAKE_TARGET_CPU (e.g. "-march=x86-64-v3") sets a baseline instead,
     // for binaries that must run on every machine of their target.

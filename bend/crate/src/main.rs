@@ -1,5 +1,6 @@
 use anyhow::{bail, ensure};
 use clap::Parser;
+#[allow(unused_imports)]
 use std::cmp;
 use std::fs::File;
 use std::io;
@@ -195,10 +196,19 @@ fn hash_path(args: &Args, path: &Path) -> anyhow::Result<blake3::OutputReader> {
         // (turboblake: big blocks, read while the one before hashes)
         fast::update_stdin(&mut hasher)?;
     } else if args.no_mmap() {
+        if let Some(mut output_reader) = blake3::bend::hash_file_xof(&args.base_hasher, path)? {
+            output_reader.set_position(args.seek());
+            return Ok(output_reader);
+        }
         fast::update_file(&mut hasher, File::open(path)?)?;
     } else {
         // The fast path: Try to mmap the file and hash it with multiple threads.
-        // (turboblake: on one thread if it is small)
+        // turboblake: L2-hot parallel pread for >= 2 MiB (zero mmap/faults/munmap),
+        // or L1-hot stack reads for smaller files.
+        if let Some(mut output_reader) = blake3::bend::hash_file_xof(&args.base_hasher, path)? {
+            output_reader.set_position(args.seek());
+            return Ok(output_reader);
+        }
         fast::update_path(&mut hasher, path)?;
     }
     let mut output_reader = hasher.finalize_xof();
@@ -206,28 +216,13 @@ fn hash_path(args: &Args, path: &Path) -> anyhow::Result<blake3::OutputReader> {
     Ok(output_reader)
 }
 
-fn write_hex_output(mut output: blake3::OutputReader, args: &Args) -> anyhow::Result<()> {
-    // Encoding multiples of the 64 bytes is most efficient.
-    // TODO: This computes each output block twice when the --seek argument isn't a multiple of 64.
-    // We'll refactor all of this soon anyway, once SIMD optimizations are available for the XOF.
-    let mut len = args.len();
-    let mut block = [0; blake3::BLOCK_LEN];
-    while len > 0 {
-        output.fill(&mut block);
-        let hex_str = hex::encode(&block[..]);
-        let take_bytes = cmp::min(len, block.len() as u64);
-        print!("{}", &hex_str[..2 * take_bytes as usize]);
-        len -= take_bytes;
-    }
+fn write_hex_output(output: blake3::OutputReader, args: &Args) -> anyhow::Result<()> {
+    fast::write_hex_output(output, args)?;
     Ok(())
 }
 
 fn write_raw_output(output: blake3::OutputReader, args: &Args) -> anyhow::Result<()> {
-    let mut output = output.take(args.len());
-    let stdout = std::io::stdout();
-    let mut handler = stdout.lock();
-    std::io::copy(&mut output, &mut handler)?;
-
+    fast::write_raw_output(output, args)?;
     Ok(())
 }
 
@@ -537,17 +532,12 @@ fn check_one_checkfile(path: &Path, args: &Args, files_failed: &mut u64) -> anyh
 
 fn main() -> anyhow::Result<()> {
     let args = Args::parse()?;
-    // turboblake: --num-threads caps the Bend engine's threads too, and
-    // the library's subtree hook stays off: upstream's paths here stay
-    // upstream's, and fast.rs gives the engine what it wins on (a file the
-    // hook took would pay the engine's start). SAFETY: no other thread runs.
+    // turboblake: --num-threads caps our worker pool and the Bend engine.
+    // SAFETY: no other thread runs yet.
     if let Some(n) = args.num_threads() {
         unsafe { std::env::set_var("TURBOBLAKE_THREADS", n.to_string()) };
     }
-    if std::env::var_os("TURBOBLAKE_MIN").is_none() {
-        unsafe { std::env::set_var("TURBOBLAKE_MIN", usize::MAX.to_string()) };
-    }
-    // turboblake: rayon's threads start when a file first needs them
+    // turboblake: rayon's threads start only if a path needs them
     fast::pool(args.num_threads(), || {
         let mut files_failed = 0u64;
         // Note that file_args automatically includes `-` if nothing is given.

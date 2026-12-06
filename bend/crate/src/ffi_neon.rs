@@ -54,8 +54,60 @@ pub extern "C" fn blake3_compress_in_place_portable(
     }
 }
 
+pub unsafe fn xof_many(
+    cv: &CVWords,
+    block: &[u8; BLOCK_LEN],
+    block_len: u8,
+    counter: u64,
+    flags: u8,
+    out: &mut [u8],
+) {
+    debug_assert_eq!(0, out.len() % BLOCK_LEN);
+    unsafe {
+        ffi::blake3_xof_many_neon(
+            cv.as_ptr(),
+            block.as_ptr(),
+            block_len,
+            counter,
+            flags,
+            out.as_mut_ptr(),
+            out.len() / BLOCK_LEN,
+        )
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn blake3_compress_xof_portable(
+    cv: *const u32,
+    block: *const u8,
+    block_len: u8,
+    counter: u64,
+    flags: u8,
+    out: *mut u8,
+) {
+    unsafe {
+        let res = crate::portable::compress_xof(
+            &*(cv as *const [u32; 8]),
+            &*(block as *const [u8; 64]),
+            block_len,
+            counter,
+            flags,
+        );
+        core::ptr::copy_nonoverlapping(res.as_ptr(), out, 64);
+    }
+}
+
 pub mod ffi {
     unsafe extern "C" {
+        pub fn blake3_xof_many_neon(
+            cv: *const u32,
+            block: *const u8,
+            block_len: u8,
+            counter: u64,
+            flags: u8,
+            out: *mut u8,
+            outblocks: usize,
+        );
         pub fn blake3_hash_many_neon(
             inputs: *const *const u8,
             num_inputs: usize,

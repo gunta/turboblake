@@ -61,7 +61,9 @@ typedef struct {
 } Blake3Object;
 
 static void Blake3_dealloc(Blake3Object *self) {
-  PyThread_free_lock(self->lock);
+  if (self->lock != NULL) {
+    PyThread_free_lock(self->lock);
+  }
   Py_TYPE(self)->tp_free((PyObject *)self);
 }
 
@@ -119,16 +121,9 @@ static PyObject *Blake3_new(PyTypeObject *type, PyObject *args,
   if (self == NULL) {
     goto exit;
   }
-
-  // TODO: Hashlib implementations do an optimization where they avoid
-  // allocating this lock unless it's needed. Is that worth it? It would mean
-  // we'd need to handle the possible allocation failure at every lock site.
-  // (Hashlib itself handles these by retaining the GIL rather than reporting
-  // the error.)
-  self_lock = PyThread_allocate_lock();
-  if (self_lock == NULL) {
-    goto exit;
-  }
+  // Lazy lock allocation (CPython ENTER_HASHLIB pattern): avoids allocating
+  // and freeing a pthread mutex on every one-shot blake3(data).digest().
+  self->lock = NULL;
 
   if (key.obj != NULL) {
     blake3_hasher_init_keyed(&self->hasher, key.buf);
@@ -153,9 +148,7 @@ static PyObject *Blake3_new(PyTypeObject *type, PyObject *args,
   }
 
   // success
-  self->lock = self_lock;
   ret = (PyObject *)self;
-  self_lock = NULL; // pass ownership
   self = NULL;      // pass ownership
 
 exit:
@@ -170,26 +163,37 @@ exit:
   return ret;
 }
 
-// Used for long updates and long outputs.
+// Used for long updates and long outputs. Allocates self->lock lazily while
+// the GIL is still held; if allocation fails, keeps the GIL held (hashlib).
 static void Blake3_release_gil_and_lock_self(Blake3Object *self,
                                              PyThreadState **thread_state) {
-  *thread_state = PyEval_SaveThread();
-  PyThread_acquire_lock(self->lock, WAIT_LOCK);
+  if (self->lock == NULL) {
+    self->lock = PyThread_allocate_lock();
+  }
+  if (self->lock != NULL) {
+    *thread_state = PyEval_SaveThread();
+    PyThread_acquire_lock(self->lock, WAIT_LOCK);
+  } else {
+    *thread_state = NULL;
+  }
 }
 
 static void Blake3_unlock_self_and_acquire_gil(Blake3Object *self,
                                                PyThreadState **thread_state) {
-  PyThread_release_lock(self->lock);
-  PyEval_RestoreThread(*thread_state);
+  if (*thread_state != NULL) {
+    PyThread_release_lock(self->lock);
+    PyEval_RestoreThread(*thread_state);
+  }
 }
 
 // Used for shorter operations that touch self.
 static void Blake3_lock_self(Blake3Object *self) {
-// The optimistic locking strategy here is copied from CPython's ENTER_HASHLIB
-// macro. If we port this code to hashlib, we should probably use that.
 #ifdef ENTER_HASHLIB
 #error Delete this helper function?
 #endif
+  if (self->lock == NULL) {
+    return;
+  }
   if (!PyThread_acquire_lock(self->lock, NOWAIT_LOCK)) {
     // clang-format off
     Py_BEGIN_ALLOW_THREADS
@@ -203,7 +207,9 @@ static void Blake3_unlock_self(Blake3Object *self) {
 #ifdef LEAVE_HASHLIB
 #error Delete this helper function too?
 #endif
-  PyThread_release_lock(self->lock);
+  if (self->lock != NULL) {
+    PyThread_release_lock(self->lock);
+  }
 }
 
 static PyObject *Blake3_update(Blake3Object *self, PyObject *args) {
@@ -336,16 +342,18 @@ done:
 
 static PyObject *Blake3_digest(Blake3Object *self, PyObject *args,
                                PyObject *kwds) {
-  static char *kwlist[] = {
-      "length",
-      "seek",
-      NULL,
-  };
   Py_ssize_t length = BLAKE3_OUT_LEN;
   unsigned long long seek = 0;
-  if (!PyArg_ParseTupleAndKeywords(args, kwds, "|n$K", kwlist, &length,
-                                   &seek)) {
-    return NULL;
+  if (kwds != NULL || PyTuple_GET_SIZE(args) > 0) {
+    static char *kwlist[] = {
+        "length",
+        "seek",
+        NULL,
+    };
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "|n$K", kwlist, &length,
+                                     &seek)) {
+      return NULL;
+    }
   }
   // Create a bytes object as per https://stackoverflow.com/a/55876332/823869.
   PyObject *output = PyBytes_FromStringAndSize(NULL, length);
@@ -499,20 +507,14 @@ static PyObject *Blake3_copy(Blake3Object *self, PyObject *args) {
     goto exit;
   }
 
-  copy_lock = PyThread_allocate_lock();
-  if (copy_lock == NULL) {
-    goto exit;
-  }
-
   Blake3_lock_self(self);
   memcpy(&copy->hasher, &self->hasher, sizeof(blake3_hasher));
-  copy->lock = copy_lock;
+  copy->lock = NULL;
   Blake3_unlock_self(self);
 
   // success
   ret = (PyObject *)copy;
   copy = NULL;      // pass the refcount
-  copy_lock = NULL; // pass ownership
 
 exit:
   Py_XDECREF(copy);

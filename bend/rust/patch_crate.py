@@ -24,6 +24,8 @@ ENGINE_BUILD = r'''
 // leaves that out. Without clang the crate builds as upstream's, engine-less.
 fn build_bend_engine() {
     println!("cargo::rerun-if-changed=csrc/engine.c");
+    println!("cargo::rerun-if-changed=csrc/turboblake_pool.c");
+    println!("cargo::rerun-if-changed=csrc/turboblake_pool.h");
     println!("cargo::rerun-if-changed=csrc/turboblake_gpu.c");
     println!("cargo::rerun-if-changed=csrc/turboblake_kernels.h");
     println!("cargo::rerun-if-env-changed=TURBOBLAKE_TARGET_CPU");
@@ -50,15 +52,21 @@ fn build_bend_engine() {
         return;
     }
     let arch = env::var("CARGO_CFG_TARGET_ARCH").unwrap_or_default();
+    let use_neon = (is_arm() && is_neon())
+        || (!is_no_neon() && !is_pure() && is_aarch64() && is_little_endian());
     let mut b = cc::Build::new();
     b.compiler(&cc)
         .file("csrc/engine.c")
+        .file("csrc/turboblake_pool.c")
         .std("c11")
         .opt_level(3)
         .define("BEND_EMBED", None)
         .define("main", "b3e_bend_main")
         .warnings(false)
         .flag("-w");
+    if use_neon {
+        b.define("BLAKE3_USE_NEON", "1");
+    }
     // tuned for the machine that builds, unless cross-compiling
     // TURBOBLAKE_TARGET_CPU (e.g. "-march=x86-64-v3") sets a baseline instead,
     // for binaries that must run on every machine of their target.
@@ -128,6 +136,89 @@ PATCHES = {
          '    const PARALLEL: bool = false;\n\n'),
         ('impl Join for RayonJoin {\n',
          'impl Join for RayonJoin {\n    const PARALLEL: bool = true;\n\n'),
+    ],
+    "src/ffi_neon.rs": [
+        ('pub mod ffi {\n    unsafe extern "C" {\n        pub fn blake3_hash_many_neon(',
+         'pub unsafe fn xof_many(\n'
+         '    cv: &CVWords,\n'
+         '    block: &[u8; BLOCK_LEN],\n'
+         '    block_len: u8,\n'
+         '    counter: u64,\n'
+         '    flags: u8,\n'
+         '    out: &mut [u8],\n'
+         ') {\n'
+         '    debug_assert_eq!(0, out.len() % BLOCK_LEN);\n'
+         '    unsafe {\n'
+         '        ffi::blake3_xof_many_neon(\n'
+         '            cv.as_ptr(),\n'
+         '            block.as_ptr(),\n'
+         '            block_len,\n'
+         '            counter,\n'
+         '            flags,\n'
+         '            out.as_mut_ptr(),\n'
+         '            out.len() / BLOCK_LEN,\n'
+         '        )\n'
+         '    }\n'
+         '}\n\n'
+         '#[unsafe(no_mangle)]\n'
+         'pub extern "C" fn blake3_compress_xof_portable(\n'
+         '    cv: *const u32,\n'
+         '    block: *const u8,\n'
+         '    block_len: u8,\n'
+         '    counter: u64,\n'
+         '    flags: u8,\n'
+         '    out: *mut u8,\n'
+         ') {\n'
+         '    unsafe {\n'
+         '        let res = crate::portable::compress_xof(\n'
+         '            &*(cv as *const [u32; 8]),\n'
+         '            &*(block as *const [u8; 64]),\n'
+         '            block_len,\n'
+         '            counter,\n'
+         '            flags,\n'
+         '        );\n'
+         '        core::ptr::copy_nonoverlapping(res.as_ptr(), out, 64);\n'
+         '    }\n'
+         '}\n\n'
+         'pub mod ffi {\n    unsafe extern "C" {\n        pub fn blake3_xof_many_neon(\n'
+         '            cv: *const u32,\n'
+         '            block: *const u8,\n'
+         '            block_len: u8,\n'
+         '            counter: u64,\n'
+         '            flags: u8,\n'
+         '            out: *mut u8,\n'
+         '            outblocks: usize,\n'
+         '        );\n        pub fn blake3_hash_many_neon('),
+    ],
+    "src/platform.rs": [
+        ('    } else if #[cfg(blake3_neon)] {\n        pub const MAX_SIMD_DEGREE: usize = 4;\n',
+         '    } else if #[cfg(blake3_neon)] {\n        pub const MAX_SIMD_DEGREE: usize = 8;\n'),
+        ('    } else if #[cfg(blake3_neon)] {\n        pub const MAX_SIMD_DEGREE_OR_2: usize = 4;\n',
+         '    } else if #[cfg(blake3_neon)] {\n        pub const MAX_SIMD_DEGREE_OR_2: usize = 8;\n'),
+        ('            #[cfg(blake3_neon)]\n            Platform::NEON => 4,\n',
+         '            #[cfg(blake3_neon)]\n            Platform::NEON => 8,\n'),
+        ('        mut counter: u64,\n        flags: u8,\n        out: &mut [u8],\n    ) {\n        debug_assert_eq!(0, out.len() % BLOCK_LEN, "whole blocks only");\n'
+         '        if out.is_empty() {\n'
+         '            // The current assembly implementation always outputs at least 1 block.\n'
+         '            return;\n'
+         '        }\n'
+         '        match self {\n',
+         '        #[allow(unused_mut)] mut counter: u64,\n        flags: u8,\n        out: &mut [u8],\n    ) {\n        debug_assert_eq!(0, out.len() % BLOCK_LEN, "whole blocks only");\n'
+         '        if out.is_empty() {\n'
+         '            // The current assembly implementation always outputs at least 1 block.\n'
+         '            return;\n'
+         '        }\n'
+         '        #[cfg(all(turboblake, feature = "std"))]\n'
+         '        {\n'
+         '            crate::bend::xof_many(cv, block, block_len, counter, flags, out);\n'
+         '            return;\n'
+         '        }\n'
+         '        #[allow(unreachable_code)]\n'
+         '        match self {\n'
+         '            #[cfg(blake3_neon)]\n'
+         '            Platform::NEON => unsafe {\n'
+         '                crate::neon::xof_many(cv, block, block_len, counter, flags, out)\n'
+         '            },\n'),
     ],
     "src/lib.rs": [
         ('mod io;\nmod join;\n',

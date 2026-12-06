@@ -11,7 +11,7 @@
 package blake3
 
 /*
-#cgo CFLAGS: -O3 -w -DTURBOBLAKE -DTURBOBLAKE_GPU
+#cgo CFLAGS: -O3 -std=c11 -w -DTURBOBLAKE -DTURBOBLAKE_GPU
 #cgo arm64 CFLAGS: -DBLAKE3_USE_NEON=1
 #cgo !arm64,!amd64 CFLAGS: -DBLAKE3_NO_SSE2 -DBLAKE3_NO_SSE41 -DBLAKE3_NO_AVX2 -DBLAKE3_NO_AVX512
 #cgo windows CFLAGS: -UTURBOBLAKE -UTURBOBLAKE_GPU
@@ -21,14 +21,17 @@ package blake3
 #include <stdlib.h>
 #include "csrc/blake3.h"
 
+void turboblake_sum(const void* input, size_t input_len, uint8_t* out, size_t out_len);
 int b3e_files(uint32_t n, const char* const* paths, unsigned char (*out)[32], int* err);
 */
 import "C"
 
 import (
+	"encoding/binary"
 	"errors"
 	"io"
 	"math"
+	"math/bits"
 	"os"
 	"syscall"
 	"unsafe"
@@ -155,13 +158,63 @@ func (or *OutputReader) Seek(offset int64, whence int) (int64, error) {
 	return int64(or.off), nil
 }
 
-func sum(b []byte, out []byte) {
-	var h C.blake3_hasher
-	C.blake3_hasher_init(&h)
-	if len(b) > 0 {
-		C.blake3_hasher_update(&h, unsafe.Pointer(&b[0]), C.size_t(len(b)))
+// Pure-Go single-block compression for inputs <= 64 bytes: avoids cgo call
+// overhead completely on tiny inputs.
+func sumBlockGo(b []byte) [16]uint32 {
+	var m [16]uint32
+	var padded [64]byte
+	copy(padded[:], b)
+	for i := range 16 {
+		m[i] = binary.LittleEndian.Uint32(padded[4*i:])
 	}
-	C.blake3_hasher_finalize(&h, (*C.uint8_t)(unsafe.Pointer(&out[0])), C.size_t(len(out)))
+	var (
+		s0, s1, s2, s3     uint32 = 0x6A09E667, 0xBB67AE85, 0x3C6EF372, 0xA54FF53A
+		s4, s5, s6, s7     uint32 = 0x510E527F, 0x9B05688C, 0x1F83D9AB, 0x5BE0CD19
+		s8, s9, s10, s11   uint32 = 0x6A09E667, 0xBB67AE85, 0x3C6EF372, 0xA54FF53A
+		s12, s13, s14, s15 uint32 = 0, 0, uint32(len(b)), 1 | 2 | 8 // CHUNK_START|CHUNK_END|ROOT
+	)
+	g := func(a, b, c, d, mx, my uint32) (uint32, uint32, uint32, uint32) {
+		a = a + mx + b
+		d = bits.RotateLeft32(d^a, -16)
+		c += d
+		b = bits.RotateLeft32(b^c, -12)
+		a = a + my + b
+		d = bits.RotateLeft32(d^a, -8)
+		c += d
+		b = bits.RotateLeft32(b^c, -7)
+		return a, b, c, d
+	}
+	for range 7 {
+		s0, s4, s8, s12 = g(s0, s4, s8, s12, m[0], m[1])
+		s1, s5, s9, s13 = g(s1, s5, s9, s13, m[2], m[3])
+		s2, s6, s10, s14 = g(s2, s6, s10, s14, m[4], m[5])
+		s3, s7, s11, s15 = g(s3, s7, s11, s15, m[6], m[7])
+		s0, s5, s10, s15 = g(s0, s5, s10, s15, m[8], m[9])
+		s1, s6, s11, s12 = g(s1, s6, s11, s12, m[10], m[11])
+		s2, s7, s8, s13 = g(s2, s7, s8, s13, m[12], m[13])
+		s3, s4, s9, s14 = g(s3, s4, s9, s14, m[14], m[15])
+		m = [16]uint32{
+			m[2], m[6], m[3], m[10], m[7], m[0], m[4], m[13],
+			m[1], m[11], m[12], m[5], m[9], m[14], m[15], m[8],
+		}
+	}
+	return [16]uint32{
+		s0 ^ s8, s1 ^ s9, s2 ^ s10, s3 ^ s11,
+		s4 ^ s12, s5 ^ s13, s6 ^ s14, s7 ^ s15,
+		s8 ^ 0x6A09E667, s9 ^ 0xBB67AE85, s10 ^ 0x3C6EF372, s11 ^ 0xA54FF53A,
+		s12 ^ 0x510E527F, s13 ^ 0x9B05688C, s14 ^ 0x1F83D9AB, s15 ^ 0x5BE0CD19,
+	}
+}
+
+func sum(b []byte, out []byte) {
+	if len(b) <= 64 {
+		w := sumBlockGo(b)
+		for i := range len(out) / 4 {
+			binary.LittleEndian.PutUint32(out[4*i:], w[i])
+		}
+		return
+	}
+	C.turboblake_sum(unsafe.Pointer(&b[0]), C.size_t(len(b)), (*C.uint8_t)(unsafe.Pointer(&out[0])), C.size_t(len(out)))
 }
 
 // Sum256 returns the unkeyed BLAKE3 hash of b, truncated to 256 bits.

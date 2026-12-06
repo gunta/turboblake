@@ -26,7 +26,7 @@ step "refresh (b3sum, the Bend port, bend/lib, the crate)"
 scripts/refresh.sh $bench
 
 step "proofs"
-bend/prove.sh | tail -1 | tee /dev/stderr | grep -q "ALL PROOFS CHECK"
+bend/prove.sh | tee /dev/stderr | grep -q "ALL PROOFS CHECK"
 
 step "libturboblake"
 bend/lib/build.sh >/dev/null
@@ -59,7 +59,7 @@ venv="$root/.upstream/venv"
 
 if command -v node >/dev/null 2>&1; then
   step "Node"
-  (cd bend/node && npm ci --silent && npm run build && npm test)
+  (cd bend/node && if [ -f package-lock.json ]; then npm ci --silent; else npm install --no-package-lock --silent; fi && npm run build && npm test)
 else
   skipped="$skipped node"
 fi

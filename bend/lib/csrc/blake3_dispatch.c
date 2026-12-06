@@ -3,6 +3,9 @@
 #include <stdint.h>
 
 #include "blake3_impl.h"
+#if defined(TURBOBLAKE)
+#include "turboblake.h"
+#endif
 
 #if defined(_MSC_VER)
 #include <Windows.h>
@@ -224,12 +227,11 @@ void blake3_compress_xof(const uint32_t cv[8],
 }
 
 
-void blake3_xof_many(const uint32_t cv[8],
-                     const uint8_t block[BLAKE3_BLOCK_LEN],
-                     uint8_t block_len, uint64_t counter, uint8_t flags,
-                     uint8_t out[64], size_t outblocks) {
+void blake3_xof_many_serial(const uint32_t cv[8],
+                            const uint8_t block[BLAKE3_BLOCK_LEN],
+                            uint8_t block_len, uint64_t counter, uint8_t flags,
+                            uint8_t out[64], size_t outblocks) {
   if (outblocks == 0) {
-    // The current assembly implementation always outputs at least 1 block.
     return;
   }
 #if defined(IS_X86)
@@ -242,9 +244,27 @@ void blake3_xof_many(const uint32_t cv[8],
   }
 #endif
 #endif
+#if BLAKE3_USE_NEON == 1
+  blake3_xof_many_neon(cv, block, block_len, counter, flags, out, outblocks);
+  return;
+#endif
   for(size_t i = 0; i < outblocks; ++i) {
     blake3_compress_xof(cv, block, block_len, counter + i, flags, out + 64*i);
   }
+}
+
+void blake3_xof_many(const uint32_t cv[8],
+                     const uint8_t block[BLAKE3_BLOCK_LEN],
+                     uint8_t block_len, uint64_t counter, uint8_t flags,
+                     uint8_t out[64], size_t outblocks) {
+  if (outblocks == 0) {
+    return;
+  }
+#if defined(TURBOBLAKE)
+  turboblake_xof_many(cv, block, block_len, counter, flags, out, outblocks);
+#else
+  blake3_xof_many_serial(cv, block, block_len, counter, flags, out, outblocks);
+#endif
 }
 
 void blake3_hash_many(const uint8_t *const *inputs, size_t num_inputs,
@@ -326,7 +346,7 @@ size_t blake3_simd_degree(void) {
 #endif
 #endif
 #if BLAKE3_USE_NEON == 1
-  return 4;
+  return 8;
 #endif
   return 1;
 }

@@ -39,6 +39,98 @@ HOOK_CALL = (
     '  uint8_t cv_array[MAX_SIMD_DEGREE_OR_2 * BLAKE3_OUT_LEN];\n',
 )
 
+IMPL_H = [
+    ('#elif BLAKE3_USE_NEON == 1\n#define MAX_SIMD_DEGREE 4\n',
+     '#elif BLAKE3_USE_NEON == 1\n#define MAX_SIMD_DEGREE 8\n'),
+    ('void blake3_hash_many_neon(const uint8_t *const *inputs, size_t num_inputs,\n'
+     '                           size_t blocks, const uint32_t key[8],\n'
+     '                           uint64_t counter, bool increment_counter,\n'
+     '                           uint8_t flags, uint8_t flags_start,\n'
+     '                           uint8_t flags_end, uint8_t *out);\n'
+     '#endif\n',
+     'void blake3_hash_many_neon(const uint8_t *const *inputs, size_t num_inputs,\n'
+     '                           size_t blocks, const uint32_t key[8],\n'
+     '                           uint64_t counter, bool increment_counter,\n'
+     '                           uint8_t flags, uint8_t flags_start,\n'
+     '                           uint8_t flags_end, uint8_t *out);\n'
+     'void blake3_xof_many_neon(const uint32_t cv[8],\n'
+     '                          const uint8_t block[BLAKE3_BLOCK_LEN],\n'
+     '                          uint8_t block_len, uint64_t counter, uint8_t flags,\n'
+     '                          uint8_t *out, size_t outblocks);\n'
+     '#endif\n'),
+]
+
+DISPATCH_C = [
+    ('#include "blake3_impl.h"\n',
+     '#include "blake3_impl.h"\n'
+     '#if defined(TURBOBLAKE)\n'
+     '#include "turboblake.h"\n'
+     '#endif\n'),
+    ('void blake3_xof_many(const uint32_t cv[8],\n'
+     '                     const uint8_t block[BLAKE3_BLOCK_LEN],\n'
+     '                     uint8_t block_len, uint64_t counter, uint8_t flags,\n'
+     '                     uint8_t out[64], size_t outblocks) {\n'
+     '  if (outblocks == 0) {\n'
+     '    // The current assembly implementation always outputs at least 1 block.\n'
+     '    return;\n'
+     '  }\n'
+     '#if defined(IS_X86)\n'
+     '  const enum cpu_feature features = get_cpu_features();\n'
+     '  MAYBE_UNUSED(features);\n'
+     '#if !defined(_WIN32) && !defined(__CYGWIN__) && !defined(BLAKE3_NO_AVX512)\n'
+     '  if (features & AVX512VL) {\n'
+     '    blake3_xof_many_avx512(cv, block, block_len, counter, flags, out, outblocks);\n'
+     '    return;\n'
+     '  }\n'
+     '#endif\n'
+     '#endif\n'
+     '  for(size_t i = 0; i < outblocks; ++i) {\n'
+     '    blake3_compress_xof(cv, block, block_len, counter + i, flags, out + 64*i);\n'
+     '  }\n'
+     '}\n',
+     'void blake3_xof_many_serial(const uint32_t cv[8],\n'
+     '                            const uint8_t block[BLAKE3_BLOCK_LEN],\n'
+     '                            uint8_t block_len, uint64_t counter, uint8_t flags,\n'
+     '                            uint8_t out[64], size_t outblocks) {\n'
+     '  if (outblocks == 0) {\n'
+     '    return;\n'
+     '  }\n'
+     '#if defined(IS_X86)\n'
+     '  const enum cpu_feature features = get_cpu_features();\n'
+     '  MAYBE_UNUSED(features);\n'
+     '#if !defined(_WIN32) && !defined(__CYGWIN__) && !defined(BLAKE3_NO_AVX512)\n'
+     '  if (features & AVX512VL) {\n'
+     '    blake3_xof_many_avx512(cv, block, block_len, counter, flags, out, outblocks);\n'
+     '    return;\n'
+     '  }\n'
+     '#endif\n'
+     '#endif\n'
+     '#if BLAKE3_USE_NEON == 1\n'
+     '  blake3_xof_many_neon(cv, block, block_len, counter, flags, out, outblocks);\n'
+     '  return;\n'
+     '#endif\n'
+     '  for(size_t i = 0; i < outblocks; ++i) {\n'
+     '    blake3_compress_xof(cv, block, block_len, counter + i, flags, out + 64*i);\n'
+     '  }\n'
+     '}\n'
+     '\n'
+     'void blake3_xof_many(const uint32_t cv[8],\n'
+     '                     const uint8_t block[BLAKE3_BLOCK_LEN],\n'
+     '                     uint8_t block_len, uint64_t counter, uint8_t flags,\n'
+     '                     uint8_t out[64], size_t outblocks) {\n'
+     '  if (outblocks == 0) {\n'
+     '    return;\n'
+     '  }\n'
+     '#if defined(TURBOBLAKE)\n'
+     '  turboblake_xof_many(cv, block, block_len, counter, flags, out, outblocks);\n'
+     '#else\n'
+     '  blake3_xof_many_serial(cv, block, block_len, counter, flags, out, outblocks);\n'
+     '#endif\n'
+     '}\n'),
+    ('#if BLAKE3_USE_NEON == 1\n  return 4;\n#endif\n',
+     '#if BLAKE3_USE_NEON == 1\n  return 8;\n#endif\n'),
+]
+
 EMBED = [
     # pool_stack: the SIGSEGV/SIGBUS trap that reports a stack overflow
     ('  sigaction(SIGSEGV, &sa, NULL);\n  sigaction(SIGBUS, &sa, NULL);\n',
@@ -131,6 +223,7 @@ def apply(path, pairs):
 
 if __name__ == "__main__":
     what, path = sys.argv[1], sys.argv[2]
-    apply(path, {"hook": [HOOK_DECL, HOOK_CALL], "embed": EMBED}[what])
+    apply(path, {"hook": [HOOK_DECL, HOOK_CALL], "embed": EMBED,
+                 "impl_h": IMPL_H, "dispatch": DISPATCH_C}[what])
     if what == "embed":
         defer_ctors(path)

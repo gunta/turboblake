@@ -14,12 +14,26 @@ extern "C" {
 #endif
 
 // The two CVs of a complete subtree of input_len bytes (a power of two of
-// 2+ chunks), hashed by the engine; 0 when the C library should hash it.
+// 2+ chunks), hashed on every core; 0 when the C library should hash it.
 // blake3.c calls this; callers of blake3.h never need to.
 int turboblake_subtree(const uint8_t *input, size_t input_len, const uint32_t key[8],
                         uint64_t chunk_counter, uint8_t flags, uint8_t out[64]);
 
-// 1 once the engine has started (it starts on the first big update).
+// Parallel XOF output generation over SIMD kernels (blake3_dispatch.c calls
+// this from blake3_xof_many).
+void turboblake_xof_many(const uint32_t cv[8], const uint8_t block[64],
+                         uint8_t block_len, uint64_t counter, uint8_t flags,
+                         uint8_t *out, size_t outblocks);
+
+// One-shot unkeyed hash into out[0..out_len-1] (single FFI/cgo call).
+void turboblake_sum(const void *input, size_t input_len, uint8_t *out, size_t out_len);
+
+// Parallel multi-span hashing for the GPU backend's CPU split.
+int turboblake_spans(uint32_t n, const unsigned char *const *p, const uint64_t *len,
+                     const uint64_t *cb, const uint32_t key[8], uint32_t kf,
+                     unsigned char (*out)[32]);
+
+// 1 once the parallel worker pool has started.
 int turboblake_running(void);
 
 // The GPU (ADR 0017)

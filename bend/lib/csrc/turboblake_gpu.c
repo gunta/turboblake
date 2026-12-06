@@ -58,11 +58,10 @@
 #endif
 #endif
 
-int b3e_hash_k(uint32_t n, const unsigned char *const *p, const uint64_t *len,
-               const uint64_t *cb, const uint32_t *key, uint32_t kf,
-               unsigned char (*out)[32]);
-int b3e_inside(const void *p, uint64_t len);
-const void *b3e_window(void);
+int turboblake_spans(uint32_t n, const unsigned char *const *p, const uint64_t *len,
+                     const uint64_t *cb, const uint32_t key[8], uint32_t kf,
+                     unsigned char (*out)[32]);
+int turboblake_running(void);
 
 #define CHUNK 1024ull
 #define SPAN_MAX (1ull << 30)
@@ -1025,15 +1024,12 @@ int tbg_subtree(const uint8_t *input, uint64_t len, const uint32_t key[8], uint6
   if (chunks > (1ull << 32)) {
     return 0;  // 32-bit chunk indices in the kernels
   }
-  // the engine here takes 32-bit chunk counters: past them the GPU takes all
-  int wide = ctr + chunks > (1ull << 32);
-  // Slices: ~32 to 64 whole subtrees, the GPU taking the first g of them.
+  // Slices: ~32 to 64 whole subtrees, the GPU taking the first g of them;
+  // the CPU pool reads any host/shared buffer in place with 64-bit counters.
   uint64_t left = left_len(len);
-  int inside = b3e_inside(input, len - len % 64);
-  uint64_t most = inside ? SPAN_MAX : SPAN_COPY;
   uint64_t slice = left / 32 > CHUNK ? left / 32 : CHUNK;
-  if (slice > most) {
-    slice = most;
+  if (slice > SPAN_MAX) {
+    slice = SPAN_MAX;
   }
   uint64_t n = ceil_div(len, slice), nl = left / slice;
   if (n > (1u << 16)) {
@@ -1042,14 +1038,11 @@ int tbg_subtree(const uint8_t *input, uint64_t len, const uint32_t key[8], uint6
   pthread_mutex_lock(&gpu_mu);
   if (rate_gpu == 0) {
     rate_gpu = backend == 1 ? 150e9 : 40e9;
-    rate_cpu = 35e9;
+    rate_cpu = 50e9;
   }
   double r_gpu = rate_gpu, r_cpu = rate_cpu;
   pthread_mutex_unlock(&gpu_mu);
-  // On Apple silicon the engine's side pays only when it reads the input in
-  // place: copying it spends the memory bandwidth the GPU runs on, and the
-  // split loses to the GPU alone (ADR 0017).
-  double share = engine_off || wide || (backend == 1 && !inside && gpu_share < 0) ? 1.0
+  double share = engine_off ? 1.0
                : gpu_share >= 0 ? gpu_share
                : gpu_all ? 1.0 : r_gpu / (r_gpu + r_cpu);
   uint64_t g = (uint64_t)llround(share * (double)n);
@@ -1077,9 +1070,9 @@ int tbg_subtree(const uint8_t *input, uint64_t len, const uint32_t key[8], uint6
       lens[i - g] = len - at < slice ? len - at : slice;
       cb[i - g] = ctr + at / CHUNK;
     }
-    warm = b3e_window() != NULL;
+    warm = turboblake_running();
     double t = now_s();
-    int cpu_ok = b3e_hash_k((uint32_t)(n - g), p, lens, cb, key, flags, cvs + g);
+    int cpu_ok = turboblake_spans((uint32_t)(n - g), p, lens, cb, key, flags, cvs + g);
     t_cpu = now_s() - t;
     ok = finish(cvs) && cpu_ok;
   } else if (ok) {

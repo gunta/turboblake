@@ -290,24 +290,27 @@ static void b3_stdin(Env e, B3File* f) {
 #define MINCORE_INCORE 1  // Linux: bit 0 of each mincore byte
 #endif
 
-// The fraction of the file's pages in the page cache, from 256 samples: a
-// mincore call costs ~0.7 us, so 4096 of them were 3 ms of a 1 GiB file's
-// ~45 (ADR 0016), and 256 still tell 90% cached from not.
+// The fraction of the file's pages in the page cache, from 64 single-page
+// samples: mapping one page per sample avoids mapping and tearing down a
+// multi-GiB VM region just to check residency (~0.05 ms vs ~10 ms on 1 GiB).
 static double b3_resident(int fd, u64 len) {
-  u64 pg = (u64)getpagesize();
-  char* at = mmap(NULL, len, PROT_READ, MAP_SHARED, fd, 0);
-  if (at == MAP_FAILED) {
+  if (len == 0) {
     return 1.0;
   }
-  u64 pages = (len + pg - 1) / pg, hit = 0, n = pages < 256 ? pages : 256;
+  u64 pg = (u64)getpagesize();
+  u64 pages = (len + pg - 1) / pg, hit = 0, n = pages < 64 ? pages : 64;
   for (u64 i = 0; i < n; i += 1) {
     unsigned char v = 0;
     u64 page = i * pages / n;
-    if (mincore(at + page * pg, pg, (void*)&v) == 0 && (v & MINCORE_INCORE)) {
+    char* at = mmap(NULL, pg, PROT_READ, MAP_SHARED, fd, (off_t)(page * pg));
+    if (at == MAP_FAILED) {
+      return 1.0;
+    }
+    if (mincore(at, pg, (void*)&v) == 0 && (v & MINCORE_INCORE)) {
       hit += 1;
     }
+    munmap(at, pg);
   }
-  munmap(at, len);
   return (double)hit / (double)n;
 }
 

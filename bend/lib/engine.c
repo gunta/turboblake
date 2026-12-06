@@ -693,7 +693,12 @@ static B3E_BASE void b3e_boot(void) {
 char* b3e_resv;
 u64   b3e_resv_len;
 
-static void __attribute__((constructor)) B3E_BASE b3e_reserve(void) {
+// Previously a dyld load-time constructor reserved 16 GiB and scanned every
+// VM region (~0.4-0.8 ms startup tax on every process, including the CLI).
+// In-memory subtrees and the GPU CPU-split now run through the zero-copy
+// atomic pool (turboblake_pool.h) with no address-window restriction, so no
+// load-time reservation is needed.
+static void __attribute__((unused)) B3E_BASE b3e_reserve(void) {
   const char* off = getenv("TURBOBLAKE");
   if ((off != NULL && !strcmp(off, "0")) || !b3e_cpu_ok()) {
     return;

@@ -34,6 +34,7 @@ TUNE="-O3 $cpu -mllvm -slp-max-reg-size=512 -mllvm -slp-recursion-max-depth=1000
 # 1. the C (gen.sh makes csrc from engine.bend and c/; REGEN=1 remakes it)
 stale=""
 for f in "$here/engine.bend" "$here/engine.c" "$here/turboblake.c" "$here/turboblake.h" \
+         "$here/turboblake_pool.h" "$here/blake3_neon.c" \
          "$here/turboblake_gpu.c" "$here/turboblake_gpu.h" \
          "$here/patch.py" "$root/bend/hash.bend" "$root/bend/b3io.bend" "$root/bend/effs/load.c" \
          "$root/bend/effs/emit.c" "$root/bend/tools/gen_blake3.py"; do

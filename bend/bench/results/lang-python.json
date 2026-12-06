@@ -1,368 +1,368 @@
 {
   "info": {
-    "python": "3.13.17",
-    "load_avg": 8.14306640625,
+    "python": "3.15.0",
+    "load_avg": 32.19140625,
     "digests_agree": true
   },
   "rows": [
     {
       "impl": "blake3 (PyPI)",
       "bytes": 1024,
-      "ms": 0.0011659940355457366,
+      "ms": 0.00145800004247576,
       "digest": "8214d8245d795ade"
     },
     {
       "impl": "blake3 (PyPI), max_threads=AUTO",
       "bytes": 1024,
-      "ms": 0.001167005393654108,
+      "ms": 0.0015000005078036338,
       "digest": "8214d8245d795ade"
     },
     {
       "impl": "blake3 (PyPI)",
       "bytes": 65536,
-      "ms": 0.030021001293789595,
+      "ms": 0.03247899985581171,
       "digest": "bb790298334ebf43"
     },
     {
       "impl": "blake3 (PyPI), max_threads=AUTO",
       "bytes": 65536,
-      "ms": 0.1428540017514024,
+      "ms": 0.16331200049535255,
       "digest": "bb790298334ebf43"
     },
     {
       "impl": "blake3 (PyPI)",
       "bytes": 1048576,
-      "ms": 0.4696870018960908,
+      "ms": 0.5461874998218263,
       "digest": "3f5f9f8a1401a03f"
     },
     {
       "impl": "blake3 (PyPI), max_threads=AUTO",
       "bytes": 1048576,
-      "ms": 0.24831249902490526,
+      "ms": 0.844541500100604,
       "digest": "3f5f9f8a1401a03f"
     },
     {
       "impl": "blake3 (PyPI)",
       "bytes": 16777216,
-      "ms": 7.685312499233987,
+      "ms": 8.908500499728689,
       "digest": "4365009dfd70c8f3"
     },
     {
       "impl": "blake3 (PyPI), max_threads=AUTO",
       "bytes": 16777216,
-      "ms": 1.021562497044215,
+      "ms": 4.829562499708118,
       "digest": "4365009dfd70c8f3"
     },
     {
       "impl": "blake3 (PyPI)",
       "bytes": 268435456,
-      "ms": 123.06658399756998,
+      "ms": 152.90079199985485,
       "digest": "6a7898caee5971ec"
     },
     {
       "impl": "blake3 (PyPI), max_threads=AUTO",
       "bytes": 268435456,
-      "ms": 8.300166999106295,
+      "ms": 19.657375000861066,
       "digest": "6a7898caee5971ec"
     },
     {
       "impl": "blake3 (PyPI)",
       "bytes": 1073741824,
-      "ms": 504.7675000023446,
+      "ms": 1008.1639999998515,
       "digest": "14ae58b9cabbc4c2"
     },
     {
       "impl": "blake3 (PyPI), max_threads=AUTO",
       "bytes": 1073741824,
-      "ms": 34.00991699891165,
+      "ms": 76.86583400027303,
       "digest": "14ae58b9cabbc4c2"
     },
     {
       "impl": "turboblake",
       "bytes": 1024,
-      "ms": 0.0010000003385357559,
+      "ms": 0.0012500004231696948,
       "digest": "8214d8245d795ade"
     },
     {
       "impl": "hashlib.sha256",
       "bytes": 1024,
-      "ms": 0.000667001586407423,
+      "ms": 0.0008340002750628628,
       "digest": "447fb7c94f4e9091"
     },
     {
       "impl": "hashlib.sha512",
       "bytes": 1024,
-      "ms": 0.0010000003385357559,
+      "ms": 0.0011249999261053745,
       "digest": "0836548ddc3a2b77"
     },
     {
       "impl": "hashlib.sha1",
       "bytes": 1024,
-      "ms": 0.0007079943316057324,
+      "ms": 0.0007920002644823398,
       "digest": "a37fb4c68177df13"
     },
     {
       "impl": "hashlib.md5",
       "bytes": 1024,
-      "ms": 0.0015420009731315076,
+      "ms": 0.0016455001059512142,
       "digest": "57b49e462481dbca"
     },
     {
       "impl": "hashlib.blake2b",
       "bytes": 1024,
-      "ms": 0.0008955030352808535,
+      "ms": 0.0012500004231696948,
       "digest": "17595db39b16a052"
     },
     {
       "impl": "hashlib.blake2s",
       "bytes": 1024,
-      "ms": 0.0014170000213198364,
+      "ms": 0.0019375002011656761,
       "digest": "a0d717911968a92c"
     },
     {
       "impl": "hashlib.sha3_256",
       "bytes": 1024,
-      "ms": 0.00145800004247576,
+      "ms": 0.002208500063716201,
       "digest": "51e451262e11cb30"
     },
     {
       "impl": "turboblake",
       "bytes": 65536,
-      "ms": 0.028999995265621692,
+      "ms": 0.02195799970650114,
       "digest": "bb790298334ebf43"
     },
     {
       "impl": "hashlib.sha256",
       "bytes": 65536,
-      "ms": 0.02187500285799615,
+      "ms": 0.022520499896927504,
       "digest": "3a43a35d764c0aa8"
     },
     {
       "impl": "hashlib.sha512",
       "bytes": 65536,
-      "ms": 0.03918699803762138,
+      "ms": 0.038541500089195324,
       "digest": "7d5936195c43be7b"
     },
     {
       "impl": "hashlib.sha1",
       "bytes": 65536,
-      "ms": 0.022000000171829015,
+      "ms": 0.021791499875689624,
       "digest": "edcc2b89e8bc3ddc"
     },
     {
       "impl": "hashlib.md5",
       "bytes": 65536,
-      "ms": 0.07620850010425784,
+      "ms": 0.07485400010409649,
       "digest": "70bdf8b670064914"
     },
     {
       "impl": "hashlib.blake2b",
       "bytes": 65536,
-      "ms": 0.044687501940643415,
+      "ms": 0.051062000238744076,
       "digest": "df2316883255077b"
     },
     {
       "impl": "hashlib.blake2s",
       "bytes": 65536,
-      "ms": 0.07841649858164601,
+      "ms": 0.08331199978783843,
       "digest": "650a2f7f30855be8"
     },
     {
       "impl": "hashlib.sha3_256",
       "bytes": 65536,
-      "ms": 0.06404149826266803,
+      "ms": 0.08827050032778061,
       "digest": "84e690f9961ac8a4"
     },
     {
       "impl": "turboblake",
       "bytes": 1048576,
-      "ms": 0.2392704991507344,
+      "ms": 0.13143749993105303,
       "digest": "3f5f9f8a1401a03f"
     },
     {
       "impl": "hashlib.sha256",
       "bytes": 1048576,
-      "ms": 0.3546874977473635,
+      "ms": 0.38639550029984093,
       "digest": "4050cc092c340145"
     },
     {
       "impl": "hashlib.sha512",
       "bytes": 1048576,
-      "ms": 0.6420419995265547,
+      "ms": 0.64914550011963,
       "digest": "7fdae00fad822c9b"
     },
     {
       "impl": "hashlib.sha1",
       "bytes": 1048576,
-      "ms": 0.351021000824403,
+      "ms": 0.363104000371095,
       "digest": "526eba61d31aa5d1"
     },
     {
       "impl": "hashlib.md5",
       "bytes": 1048576,
-      "ms": 1.216687000123784,
+      "ms": 1.3046670005678607,
       "digest": "e48a5f9f901839dc"
     },
     {
       "impl": "hashlib.blake2b",
       "bytes": 1048576,
-      "ms": 0.7425629992212635,
+      "ms": 0.8572290003030503,
       "digest": "c852de23cb754a1b"
     },
     {
       "impl": "hashlib.blake2s",
       "bytes": 1048576,
-      "ms": 1.3357295028981753,
+      "ms": 1.4114165001046786,
       "digest": "a504bf77aaeb484f"
     },
     {
       "impl": "hashlib.sha3_256",
       "bytes": 1048576,
-      "ms": 1.0853749990928918,
+      "ms": 1.352312499875552,
       "digest": "ccb613da15190328"
     },
     {
       "impl": "turboblake",
       "bytes": 16777216,
-      "ms": 1.0226669983239844,
+      "ms": 1.2984994996259047,
       "digest": "4365009dfd70c8f3"
     },
     {
       "impl": "hashlib.sha256",
       "bytes": 16777216,
-      "ms": 5.898041501495754,
+      "ms": 5.741082999975333,
       "digest": "605517809c87df0a"
     },
     {
       "impl": "hashlib.sha512",
       "bytes": 16777216,
-      "ms": 10.779583499243017,
+      "ms": 10.384020500168845,
       "digest": "77822778806975b2"
     },
     {
       "impl": "hashlib.sha1",
       "bytes": 16777216,
-      "ms": 6.066708498110529,
+      "ms": 6.311520500275947,
       "digest": "f03de26dd211b5de"
     },
     {
       "impl": "hashlib.md5",
       "bytes": 16777216,
-      "ms": 20.835812498262385,
+      "ms": 20.354541999950015,
       "digest": "89c82da8a7371dbc"
     },
     {
       "impl": "hashlib.blake2b",
       "bytes": 16777216,
-      "ms": 12.78597899727174,
+      "ms": 13.836521000030189,
       "digest": "de9f19b46fb95202"
     },
     {
       "impl": "hashlib.blake2s",
       "bytes": 16777216,
-      "ms": 22.510708000481827,
+      "ms": 24.36522900006821,
       "digest": "f777362f60675399"
     },
     {
       "impl": "hashlib.sha3_256",
       "bytes": 16777216,
-      "ms": 18.9410829989356,
+      "ms": 24.22516650040052,
       "digest": "9d8f53f26ca0ff61"
     },
     {
       "impl": "turboblake",
       "bytes": 268435456,
-      "ms": 11.46679199882783,
+      "ms": 16.80995900005655,
       "digest": "6a7898caee5971ec"
     },
     {
       "impl": "hashlib.sha256",
       "bytes": 268435456,
-      "ms": 101.63608299626503,
+      "ms": 111.23337500066555,
       "digest": "373a87f24199805b"
     },
     {
       "impl": "hashlib.sha512",
       "bytes": 268435456,
-      "ms": 171.42104099912103,
+      "ms": 184.39224999929138,
       "digest": "1159e858b598a36d"
     },
     {
       "impl": "hashlib.sha1",
       "bytes": 268435456,
-      "ms": 94.64391700021224,
+      "ms": 103.1593329998941,
       "digest": "851d07ed86dba19d"
     },
     {
       "impl": "hashlib.md5",
       "bytes": 268435456,
-      "ms": 322.5697500020033,
+      "ms": 357.4357500001497,
       "digest": "78f5783de74aa70c"
     },
     {
       "impl": "hashlib.blake2b",
       "bytes": 268435456,
-      "ms": 205.6875830021454,
+      "ms": 380.03645800017694,
       "digest": "fb22483df11873fb"
     },
     {
       "impl": "hashlib.blake2s",
       "bytes": 268435456,
-      "ms": 352.0474169999943,
+      "ms": 416.6524170004777,
       "digest": "d3d63497fa6cab87"
     },
     {
       "impl": "hashlib.sha3_256",
       "bytes": 268435456,
-      "ms": 300.3880830001435,
+      "ms": 493.71304200030863,
       "digest": "05b97fa01cb7a49e"
     },
     {
       "impl": "turboblake",
       "bytes": 1073741824,
-      "ms": 41.86895800376078,
+      "ms": 56.2510839999959,
       "digest": "14ae58b9cabbc4c2"
     },
     {
       "impl": "hashlib.sha256",
       "bytes": 1073741824,
-      "ms": 400.56345899938606,
+      "ms": 507.0277079994412,
       "digest": "1eeaa0b6ed50e873"
     },
     {
       "impl": "hashlib.sha512",
       "bytes": 1073741824,
-      "ms": 651.5975419970346,
+      "ms": 663.6012500002835,
       "digest": "67a70299a09d1a2e"
     },
     {
       "impl": "hashlib.sha1",
       "bytes": 1073741824,
-      "ms": 376.85283300379524,
+      "ms": 420.2529579997645,
       "digest": "5d46db743be78966"
     },
     {
       "impl": "hashlib.md5",
       "bytes": 1073741824,
-      "ms": 1312.7576250044513,
+      "ms": 1370.4987080000137,
       "digest": "d48f8f783f6c9c18"
     },
     {
       "impl": "hashlib.blake2b",
       "bytes": 1073741824,
-      "ms": 776.0583750059595,
+      "ms": 1546.8374169995514,
       "digest": "35e88c43975f454c"
     },
     {
       "impl": "hashlib.blake2s",
       "bytes": 1073741824,
-      "ms": 1400.8763340025325,
+      "ms": 2035.2388340006655,
       "digest": "2a775c4de49f27b5"
     },
     {
       "impl": "hashlib.sha3_256",
       "bytes": 1073741824,
-      "ms": 1206.2957500020275,
+      "ms": 1782.301584000379,
       "digest": "6881b432b30f4634"
     }
   ]

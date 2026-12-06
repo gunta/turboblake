@@ -26,103 +26,103 @@
     {
       "impl": "libturboblake",
       "bytes": 16384,
-      "ms": 0.007,
+      "ms": 0.005,
       "digest": "e619ec0549dbf76a"
     },
     {
       "impl": "official C",
       "bytes": 65536,
-      "ms": 0.03,
+      "ms": 0.028,
       "digest": "bb790298334ebf43"
     },
     {
       "impl": "libturboblake",
       "bytes": 65536,
-      "ms": 0.03,
+      "ms": 0.021,
       "digest": "bb790298334ebf43"
     },
     {
       "impl": "official C",
       "bytes": 262144,
-      "ms": 0.127,
+      "ms": 0.11,
       "digest": "2932311ee947b44f"
     },
     {
       "impl": "libturboblake",
       "bytes": 262144,
-      "ms": 0.125,
+      "ms": 0.059,
       "digest": "2932311ee947b44f"
     },
     {
       "impl": "official C",
       "bytes": 1048576,
-      "ms": 0.497,
+      "ms": 0.441,
       "digest": "6fbaf80bd5940fc4"
     },
     {
       "impl": "libturboblake",
       "bytes": 1048576,
-      "ms": 0.179,
+      "ms": 0.087,
       "digest": "6fbaf80bd5940fc4"
     },
     {
       "impl": "official C",
       "bytes": 4194304,
-      "ms": 1.793,
+      "ms": 1.919,
       "digest": "46e2c11c566b113f"
     },
     {
       "impl": "libturboblake",
       "bytes": 4194304,
-      "ms": 0.293,
+      "ms": 0.272,
       "digest": "46e2c11c566b113f"
     },
     {
       "impl": "official C",
       "bytes": 16777216,
-      "ms": 6.981,
+      "ms": 7.684,
       "digest": "4f9c38bd6b77a54e"
     },
     {
       "impl": "libturboblake",
       "bytes": 16777216,
-      "ms": 0.848,
+      "ms": 1.034,
       "digest": "4f9c38bd6b77a54e"
     },
     {
       "impl": "official C",
       "bytes": 67108864,
-      "ms": 28.034,
+      "ms": 30.518,
       "digest": "c0035488215947de"
     },
     {
       "impl": "libturboblake",
       "bytes": 67108864,
-      "ms": 2.827,
+      "ms": 2.92,
       "digest": "c0035488215947de"
     },
     {
       "impl": "official C",
       "bytes": 268435456,
-      "ms": 114.232,
+      "ms": 131.137,
       "digest": "ec510ebc356e96a9"
     },
     {
       "impl": "libturboblake",
       "bytes": 268435456,
-      "ms": 10.093,
+      "ms": 13.642,
       "digest": "ec510ebc356e96a9"
     },
     {
       "impl": "official C",
       "bytes": 1073741824,
-      "ms": 480.542,
+      "ms": 492.96,
       "digest": "b6e2b68c4439bd98"
     },
     {
       "impl": "libturboblake",
       "bytes": 1073741824,
-      "ms": 38.691,
+      "ms": 39.839,
       "digest": "b6e2b68c4439bd98"
     }
   ]

@@ -41,7 +41,7 @@
   },
   "devDependencies": {
     "@napi-rs/blake-hash": "^1.4.0",
-    "@noble/hashes": "^2.4.0",
+    "@noble/hashes": "^2.5.0",
     "hash-wasm": "^4.12.0",
     "node-api-headers": "^1.5.0"
   },

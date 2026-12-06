@@ -19,9 +19,12 @@ function cmp_new(a, b) {
   return {$: a < b ? "LT" : a === b ? "EQ" : "GT"};
 }
 
+function tup_new(a, b) {
+  return {$: "Tuple", fst: a, snd: b};
+}
+
 function nat_divmod(a, b) {
-  return b === 0 ? {$: "Tuple", fst: 0, snd: a}
-    : {$: "Tuple", fst: Math.trunc(a / b), snd: a % b};
+  return tup_new(b && Math.trunc(a / b), b ? a % b : a);
 }
 
 function nat_chk(n) {
@@ -56,8 +59,8 @@ function f32_from_bits(u) {
 
 function f32_read(s) {
   const re = /^[\t\n\v\f\r ]*[+-]?((\d+(?:\.\d*)?|\.\d+)(e[+-]?\d+)?|inf(inity)?|nan)$/i;
-  const v = f32_round(s.replace(/inf\w*/i, "Infinity"));
-  return re.test(s) ? {$: "Some", value: v} : {$: "None"};
+  return re.test(s) ? {$: "Some", value: f32_round(
+    s.replace(/inf\w*/i, "Infinity"))} : {$: "None"};
 }
 
 const f32_round = function f32_round(s) {
@@ -93,7 +96,7 @@ function char_code(s) {
 }
 
 function string_contains(s, p) {
-  // A match must start at a Char boundary, not inside a packed U32 code.
+  // A match starts at a Char, not inside a packed U32 code.
   for (let at = 0; at <= s.length; at += char_len(s, at)) {
     if (s.startsWith(p, at)) {
       return true;
@@ -113,9 +116,9 @@ function str_in(s) {
 // Array
 // =====
 
-function array_new(d, v) {
-  if (d > 31) {
-    throw "bend: an array past the deepest block class 31";
+function array_new(d, v, lgs) {
+  if (d > 31 - lgs) {
+    throw "bend: an array past the deepest block class 31 (depth + log2 words per cell)";
   }
   return Array(2 ** d).fill(v);
 }
@@ -128,10 +131,9 @@ function array_node(a, b) {
 }
 
 function array_rmw(a, i, f) {
-  const at = i % a.length;
-  const old = a[at];
-  a[at] = f(old);
-  return {$: "Tuple", fst: a, snd: old};
+  const old = a[i %= a.length];
+  a[i] = f(old);
+  return tup_new(a, old);
 }
 
 // Run
@@ -164,6 +166,7 @@ function run_lib(f, n) {
 // ======
 
 const $0eff = Object.create(null);
+const io_file_append = new Set();
 
 function io_eff(k, run) {
   if (arguments.length > 2) {
@@ -231,109 +234,109 @@ function $b3scalar_ld_s14(_r_0, _w_0, _m0_0, _m1_0, _m2_0, _m3_0, _m4_0, _m5_0, 
   const _a_0 = _r_0["fst"];
   const _m14_0 = _r_0["snd"];
   const _x_0 = ((_w_0 + 15) >>> 0);
-  return $b3scalar_ld_s15({$: "Tuple", fst: _a_0, snd: _a_0[_x_0 % _a_0.length]}, _m0_0, _m1_0, _m2_0, _m3_0, _m4_0, _m5_0, _m6_0, _m7_0, _m8_0, _m9_0, _m10_0, _m11_0, _m12_0, _m13_0, _m14_0);
+  return $b3scalar_ld_s15(tup_new(_a_0, _a_0[_x_0 % _a_0.length]), _m0_0, _m1_0, _m2_0, _m3_0, _m4_0, _m5_0, _m6_0, _m7_0, _m8_0, _m9_0, _m10_0, _m11_0, _m12_0, _m13_0, _m14_0);
 }
 
 function $b3scalar_ld_s13(_r_0, _w_0, _m0_0, _m1_0, _m2_0, _m3_0, _m4_0, _m5_0, _m6_0, _m7_0, _m8_0, _m9_0, _m10_0, _m11_0, _m12_0) {
   const _a_0 = _r_0["fst"];
   const _m13_0 = _r_0["snd"];
   const _x_0 = ((_w_0 + 14) >>> 0);
-  return $b3scalar_ld_s14({$: "Tuple", fst: _a_0, snd: _a_0[_x_0 % _a_0.length]}, _w_0, _m0_0, _m1_0, _m2_0, _m3_0, _m4_0, _m5_0, _m6_0, _m7_0, _m8_0, _m9_0, _m10_0, _m11_0, _m12_0, _m13_0);
+  return $b3scalar_ld_s14(tup_new(_a_0, _a_0[_x_0 % _a_0.length]), _w_0, _m0_0, _m1_0, _m2_0, _m3_0, _m4_0, _m5_0, _m6_0, _m7_0, _m8_0, _m9_0, _m10_0, _m11_0, _m12_0, _m13_0);
 }
 
 function $b3scalar_ld_s12(_r_0, _w_0, _m0_0, _m1_0, _m2_0, _m3_0, _m4_0, _m5_0, _m6_0, _m7_0, _m8_0, _m9_0, _m10_0, _m11_0) {
   const _a_0 = _r_0["fst"];
   const _m12_0 = _r_0["snd"];
   const _x_0 = ((_w_0 + 13) >>> 0);
-  return $b3scalar_ld_s13({$: "Tuple", fst: _a_0, snd: _a_0[_x_0 % _a_0.length]}, _w_0, _m0_0, _m1_0, _m2_0, _m3_0, _m4_0, _m5_0, _m6_0, _m7_0, _m8_0, _m9_0, _m10_0, _m11_0, _m12_0);
+  return $b3scalar_ld_s13(tup_new(_a_0, _a_0[_x_0 % _a_0.length]), _w_0, _m0_0, _m1_0, _m2_0, _m3_0, _m4_0, _m5_0, _m6_0, _m7_0, _m8_0, _m9_0, _m10_0, _m11_0, _m12_0);
 }
 
 function $b3scalar_ld_s11(_r_0, _w_0, _m0_0, _m1_0, _m2_0, _m3_0, _m4_0, _m5_0, _m6_0, _m7_0, _m8_0, _m9_0, _m10_0) {
   const _a_0 = _r_0["fst"];
   const _m11_0 = _r_0["snd"];
   const _x_0 = ((_w_0 + 12) >>> 0);
-  return $b3scalar_ld_s12({$: "Tuple", fst: _a_0, snd: _a_0[_x_0 % _a_0.length]}, _w_0, _m0_0, _m1_0, _m2_0, _m3_0, _m4_0, _m5_0, _m6_0, _m7_0, _m8_0, _m9_0, _m10_0, _m11_0);
+  return $b3scalar_ld_s12(tup_new(_a_0, _a_0[_x_0 % _a_0.length]), _w_0, _m0_0, _m1_0, _m2_0, _m3_0, _m4_0, _m5_0, _m6_0, _m7_0, _m8_0, _m9_0, _m10_0, _m11_0);
 }
 
 function $b3scalar_ld_s10(_r_0, _w_0, _m0_0, _m1_0, _m2_0, _m3_0, _m4_0, _m5_0, _m6_0, _m7_0, _m8_0, _m9_0) {
   const _a_0 = _r_0["fst"];
   const _m10_0 = _r_0["snd"];
   const _x_0 = ((_w_0 + 11) >>> 0);
-  return $b3scalar_ld_s11({$: "Tuple", fst: _a_0, snd: _a_0[_x_0 % _a_0.length]}, _w_0, _m0_0, _m1_0, _m2_0, _m3_0, _m4_0, _m5_0, _m6_0, _m7_0, _m8_0, _m9_0, _m10_0);
+  return $b3scalar_ld_s11(tup_new(_a_0, _a_0[_x_0 % _a_0.length]), _w_0, _m0_0, _m1_0, _m2_0, _m3_0, _m4_0, _m5_0, _m6_0, _m7_0, _m8_0, _m9_0, _m10_0);
 }
 
 function $b3scalar_ld_s9(_r_0, _w_0, _m0_0, _m1_0, _m2_0, _m3_0, _m4_0, _m5_0, _m6_0, _m7_0, _m8_0) {
   const _a_0 = _r_0["fst"];
   const _m9_0 = _r_0["snd"];
   const _x_0 = ((_w_0 + 10) >>> 0);
-  return $b3scalar_ld_s10({$: "Tuple", fst: _a_0, snd: _a_0[_x_0 % _a_0.length]}, _w_0, _m0_0, _m1_0, _m2_0, _m3_0, _m4_0, _m5_0, _m6_0, _m7_0, _m8_0, _m9_0);
+  return $b3scalar_ld_s10(tup_new(_a_0, _a_0[_x_0 % _a_0.length]), _w_0, _m0_0, _m1_0, _m2_0, _m3_0, _m4_0, _m5_0, _m6_0, _m7_0, _m8_0, _m9_0);
 }
 
 function $b3scalar_ld_s8(_r_0, _w_0, _m0_0, _m1_0, _m2_0, _m3_0, _m4_0, _m5_0, _m6_0, _m7_0) {
   const _a_0 = _r_0["fst"];
   const _m8_0 = _r_0["snd"];
   const _x_0 = ((_w_0 + 9) >>> 0);
-  return $b3scalar_ld_s9({$: "Tuple", fst: _a_0, snd: _a_0[_x_0 % _a_0.length]}, _w_0, _m0_0, _m1_0, _m2_0, _m3_0, _m4_0, _m5_0, _m6_0, _m7_0, _m8_0);
+  return $b3scalar_ld_s9(tup_new(_a_0, _a_0[_x_0 % _a_0.length]), _w_0, _m0_0, _m1_0, _m2_0, _m3_0, _m4_0, _m5_0, _m6_0, _m7_0, _m8_0);
 }
 
 function $b3scalar_ld_s7(_r_0, _w_0, _m0_0, _m1_0, _m2_0, _m3_0, _m4_0, _m5_0, _m6_0) {
   const _a_0 = _r_0["fst"];
   const _m7_0 = _r_0["snd"];
   const _x_0 = ((_w_0 + 8) >>> 0);
-  return $b3scalar_ld_s8({$: "Tuple", fst: _a_0, snd: _a_0[_x_0 % _a_0.length]}, _w_0, _m0_0, _m1_0, _m2_0, _m3_0, _m4_0, _m5_0, _m6_0, _m7_0);
+  return $b3scalar_ld_s8(tup_new(_a_0, _a_0[_x_0 % _a_0.length]), _w_0, _m0_0, _m1_0, _m2_0, _m3_0, _m4_0, _m5_0, _m6_0, _m7_0);
 }
 
 function $b3scalar_ld_s6(_r_0, _w_0, _m0_0, _m1_0, _m2_0, _m3_0, _m4_0, _m5_0) {
   const _a_0 = _r_0["fst"];
   const _m6_0 = _r_0["snd"];
   const _x_0 = ((_w_0 + 7) >>> 0);
-  return $b3scalar_ld_s7({$: "Tuple", fst: _a_0, snd: _a_0[_x_0 % _a_0.length]}, _w_0, _m0_0, _m1_0, _m2_0, _m3_0, _m4_0, _m5_0, _m6_0);
+  return $b3scalar_ld_s7(tup_new(_a_0, _a_0[_x_0 % _a_0.length]), _w_0, _m0_0, _m1_0, _m2_0, _m3_0, _m4_0, _m5_0, _m6_0);
 }
 
 function $b3scalar_ld_s5(_r_0, _w_0, _m0_0, _m1_0, _m2_0, _m3_0, _m4_0) {
   const _a_0 = _r_0["fst"];
   const _m5_0 = _r_0["snd"];
   const _x_0 = ((_w_0 + 6) >>> 0);
-  return $b3scalar_ld_s6({$: "Tuple", fst: _a_0, snd: _a_0[_x_0 % _a_0.length]}, _w_0, _m0_0, _m1_0, _m2_0, _m3_0, _m4_0, _m5_0);
+  return $b3scalar_ld_s6(tup_new(_a_0, _a_0[_x_0 % _a_0.length]), _w_0, _m0_0, _m1_0, _m2_0, _m3_0, _m4_0, _m5_0);
 }
 
 function $b3scalar_ld_s4(_r_0, _w_0, _m0_0, _m1_0, _m2_0, _m3_0) {
   const _a_0 = _r_0["fst"];
   const _m4_0 = _r_0["snd"];
   const _x_0 = ((_w_0 + 5) >>> 0);
-  return $b3scalar_ld_s5({$: "Tuple", fst: _a_0, snd: _a_0[_x_0 % _a_0.length]}, _w_0, _m0_0, _m1_0, _m2_0, _m3_0, _m4_0);
+  return $b3scalar_ld_s5(tup_new(_a_0, _a_0[_x_0 % _a_0.length]), _w_0, _m0_0, _m1_0, _m2_0, _m3_0, _m4_0);
 }
 
 function $b3scalar_ld_s3(_r_0, _w_0, _m0_0, _m1_0, _m2_0) {
   const _a_0 = _r_0["fst"];
   const _m3_0 = _r_0["snd"];
   const _x_0 = ((_w_0 + 4) >>> 0);
-  return $b3scalar_ld_s4({$: "Tuple", fst: _a_0, snd: _a_0[_x_0 % _a_0.length]}, _w_0, _m0_0, _m1_0, _m2_0, _m3_0);
+  return $b3scalar_ld_s4(tup_new(_a_0, _a_0[_x_0 % _a_0.length]), _w_0, _m0_0, _m1_0, _m2_0, _m3_0);
 }
 
 function $b3scalar_ld_s2(_r_0, _w_0, _m0_0, _m1_0) {
   const _a_0 = _r_0["fst"];
   const _m2_0 = _r_0["snd"];
   const _x_0 = ((_w_0 + 3) >>> 0);
-  return $b3scalar_ld_s3({$: "Tuple", fst: _a_0, snd: _a_0[_x_0 % _a_0.length]}, _w_0, _m0_0, _m1_0, _m2_0);
+  return $b3scalar_ld_s3(tup_new(_a_0, _a_0[_x_0 % _a_0.length]), _w_0, _m0_0, _m1_0, _m2_0);
 }
 
 function $b3scalar_ld_s1(_r_0, _w_0, _m0_0) {
   const _a_0 = _r_0["fst"];
   const _m1_0 = _r_0["snd"];
   const _x_0 = ((_w_0 + 2) >>> 0);
-  return $b3scalar_ld_s2({$: "Tuple", fst: _a_0, snd: _a_0[_x_0 % _a_0.length]}, _w_0, _m0_0, _m1_0);
+  return $b3scalar_ld_s2(tup_new(_a_0, _a_0[_x_0 % _a_0.length]), _w_0, _m0_0, _m1_0);
 }
 
 function $b3scalar_ld_s0(_r_0, _w_0) {
   const _a_0 = _r_0["fst"];
   const _m0_0 = _r_0["snd"];
   const _x_0 = ((_w_0 + 1) >>> 0);
-  return $b3scalar_ld_s1({$: "Tuple", fst: _a_0, snd: _a_0[_x_0 % _a_0.length]}, _w_0, _m0_0);
+  return $b3scalar_ld_s1(tup_new(_a_0, _a_0[_x_0 % _a_0.length]), _w_0, _m0_0);
 }
 
 function $b3scalar_ld(_a_0, _w_0) {
-  return $b3scalar_ld_s0({$: "Tuple", fst: _a_0, snd: _a_0[_w_0 % _a_0.length]}, _w_0);
+  return $b3scalar_ld_s0(tup_new(_a_0, _a_0[_w_0 % _a_0.length]), _w_0);
 }
 
 function $b3scalar_round(_s_0, _m_0) {
@@ -371,84 +374,84 @@ function $b3scalar_round(_s_0, _m_0) {
   const _m15_0 = _m_0["m15"];
   const _x_0 = ((_v0_0_0 + _v4_0_0) >>> 0);
   const _v0_1_0 = ((_x_0 + _m0_0) >>> 0);
-  const _v12_1_0 = ($b3scalar_rotr16(((_v12_0_0 ^ _v0_1_0) >>> 0)));
+  const _v12_1_0 = $$b3scalar_rotr16(((_v12_0_0 ^ _v0_1_0) >>> 0));
   const _v8_1_0 = ((_v8_0_0 + _v12_1_0) >>> 0);
-  const _v4_1_0 = ($b3scalar_rotr12(((_v4_0_0 ^ _v8_1_0) >>> 0)));
+  const _v4_1_0 = $$b3scalar_rotr12(((_v4_0_0 ^ _v8_1_0) >>> 0));
   const _x_1 = ((_v0_1_0 + _v4_1_0) >>> 0);
   const _v0_2_0 = ((_x_1 + _m1_0) >>> 0);
-  const _v12_2_0 = ($b3scalar_rotr8(((_v12_1_0 ^ _v0_2_0) >>> 0)));
+  const _v12_2_0 = $$b3scalar_rotr8(((_v12_1_0 ^ _v0_2_0) >>> 0));
   const _v8_2_0 = ((_v8_1_0 + _v12_2_0) >>> 0);
-  const _v4_2_0 = ($b3scalar_rotr7(((_v4_1_0 ^ _v8_2_0) >>> 0)));
+  const _v4_2_0 = $$b3scalar_rotr7(((_v4_1_0 ^ _v8_2_0) >>> 0));
   const _x_2 = ((_v1_0_0 + _v5_0_0) >>> 0);
   const _v1_1_0 = ((_x_2 + _m2_0) >>> 0);
-  const _v13_1_0 = ($b3scalar_rotr16(((_v13_0_0 ^ _v1_1_0) >>> 0)));
+  const _v13_1_0 = $$b3scalar_rotr16(((_v13_0_0 ^ _v1_1_0) >>> 0));
   const _v9_1_0 = ((_v9_0_0 + _v13_1_0) >>> 0);
-  const _v5_1_0 = ($b3scalar_rotr12(((_v5_0_0 ^ _v9_1_0) >>> 0)));
+  const _v5_1_0 = $$b3scalar_rotr12(((_v5_0_0 ^ _v9_1_0) >>> 0));
   const _x_3 = ((_v1_1_0 + _v5_1_0) >>> 0);
   const _v1_2_0 = ((_x_3 + _m3_0) >>> 0);
-  const _v13_2_0 = ($b3scalar_rotr8(((_v13_1_0 ^ _v1_2_0) >>> 0)));
+  const _v13_2_0 = $$b3scalar_rotr8(((_v13_1_0 ^ _v1_2_0) >>> 0));
   const _v9_2_0 = ((_v9_1_0 + _v13_2_0) >>> 0);
-  const _v5_2_0 = ($b3scalar_rotr7(((_v5_1_0 ^ _v9_2_0) >>> 0)));
+  const _v5_2_0 = $$b3scalar_rotr7(((_v5_1_0 ^ _v9_2_0) >>> 0));
   const _x_4 = ((_v2_0_0 + _v6_0_0) >>> 0);
   const _v2_1_0 = ((_x_4 + _m4_0) >>> 0);
-  const _v14_1_0 = ($b3scalar_rotr16(((_v14_0_0 ^ _v2_1_0) >>> 0)));
+  const _v14_1_0 = $$b3scalar_rotr16(((_v14_0_0 ^ _v2_1_0) >>> 0));
   const _v10_1_0 = ((_v10_0_0 + _v14_1_0) >>> 0);
-  const _v6_1_0 = ($b3scalar_rotr12(((_v6_0_0 ^ _v10_1_0) >>> 0)));
+  const _v6_1_0 = $$b3scalar_rotr12(((_v6_0_0 ^ _v10_1_0) >>> 0));
   const _x_5 = ((_v2_1_0 + _v6_1_0) >>> 0);
   const _v2_2_0 = ((_x_5 + _m5_0) >>> 0);
-  const _v14_2_0 = ($b3scalar_rotr8(((_v14_1_0 ^ _v2_2_0) >>> 0)));
+  const _v14_2_0 = $$b3scalar_rotr8(((_v14_1_0 ^ _v2_2_0) >>> 0));
   const _v10_2_0 = ((_v10_1_0 + _v14_2_0) >>> 0);
-  const _v6_2_0 = ($b3scalar_rotr7(((_v6_1_0 ^ _v10_2_0) >>> 0)));
+  const _v6_2_0 = $$b3scalar_rotr7(((_v6_1_0 ^ _v10_2_0) >>> 0));
   const _x_6 = ((_v3_0_0 + _v7_0_0) >>> 0);
   const _v3_1_0 = ((_x_6 + _m6_0) >>> 0);
-  const _v15_1_0 = ($b3scalar_rotr16(((_v15_0_0 ^ _v3_1_0) >>> 0)));
+  const _v15_1_0 = $$b3scalar_rotr16(((_v15_0_0 ^ _v3_1_0) >>> 0));
   const _v11_1_0 = ((_v11_0_0 + _v15_1_0) >>> 0);
-  const _v7_1_0 = ($b3scalar_rotr12(((_v7_0_0 ^ _v11_1_0) >>> 0)));
+  const _v7_1_0 = $$b3scalar_rotr12(((_v7_0_0 ^ _v11_1_0) >>> 0));
   const _x_7 = ((_v3_1_0 + _v7_1_0) >>> 0);
   const _v3_2_0 = ((_x_7 + _m7_0) >>> 0);
-  const _v15_2_0 = ($b3scalar_rotr8(((_v15_1_0 ^ _v3_2_0) >>> 0)));
+  const _v15_2_0 = $$b3scalar_rotr8(((_v15_1_0 ^ _v3_2_0) >>> 0));
   const _v11_2_0 = ((_v11_1_0 + _v15_2_0) >>> 0);
-  const _v7_2_0 = ($b3scalar_rotr7(((_v7_1_0 ^ _v11_2_0) >>> 0)));
+  const _v7_2_0 = $$b3scalar_rotr7(((_v7_1_0 ^ _v11_2_0) >>> 0));
   const _x_8 = ((_v0_2_0 + _v5_2_0) >>> 0);
   const _v0_3_0 = ((_x_8 + _m8_0) >>> 0);
-  const _v15_3_0 = ($b3scalar_rotr16(((_v15_2_0 ^ _v0_3_0) >>> 0)));
+  const _v15_3_0 = $$b3scalar_rotr16(((_v15_2_0 ^ _v0_3_0) >>> 0));
   const _v10_3_0 = ((_v10_2_0 + _v15_3_0) >>> 0);
-  const _v5_3_0 = ($b3scalar_rotr12(((_v5_2_0 ^ _v10_3_0) >>> 0)));
+  const _v5_3_0 = $$b3scalar_rotr12(((_v5_2_0 ^ _v10_3_0) >>> 0));
   const _x_9 = ((_v0_3_0 + _v5_3_0) >>> 0);
   const _v0_4_0 = ((_x_9 + _m9_0) >>> 0);
-  const _v15_4_0 = ($b3scalar_rotr8(((_v15_3_0 ^ _v0_4_0) >>> 0)));
+  const _v15_4_0 = $$b3scalar_rotr8(((_v15_3_0 ^ _v0_4_0) >>> 0));
   const _v10_4_0 = ((_v10_3_0 + _v15_4_0) >>> 0);
-  const _v5_4_0 = ($b3scalar_rotr7(((_v5_3_0 ^ _v10_4_0) >>> 0)));
+  const _v5_4_0 = $$b3scalar_rotr7(((_v5_3_0 ^ _v10_4_0) >>> 0));
   const _x_10 = ((_v1_2_0 + _v6_2_0) >>> 0);
   const _v1_3_0 = ((_x_10 + _m10_0) >>> 0);
-  const _v12_3_0 = ($b3scalar_rotr16(((_v12_2_0 ^ _v1_3_0) >>> 0)));
+  const _v12_3_0 = $$b3scalar_rotr16(((_v12_2_0 ^ _v1_3_0) >>> 0));
   const _v11_3_0 = ((_v11_2_0 + _v12_3_0) >>> 0);
-  const _v6_3_0 = ($b3scalar_rotr12(((_v6_2_0 ^ _v11_3_0) >>> 0)));
+  const _v6_3_0 = $$b3scalar_rotr12(((_v6_2_0 ^ _v11_3_0) >>> 0));
   const _x_11 = ((_v1_3_0 + _v6_3_0) >>> 0);
   const _v1_4_0 = ((_x_11 + _m11_0) >>> 0);
-  const _v12_4_0 = ($b3scalar_rotr8(((_v12_3_0 ^ _v1_4_0) >>> 0)));
+  const _v12_4_0 = $$b3scalar_rotr8(((_v12_3_0 ^ _v1_4_0) >>> 0));
   const _v11_4_0 = ((_v11_3_0 + _v12_4_0) >>> 0);
-  const _v6_4_0 = ($b3scalar_rotr7(((_v6_3_0 ^ _v11_4_0) >>> 0)));
+  const _v6_4_0 = $$b3scalar_rotr7(((_v6_3_0 ^ _v11_4_0) >>> 0));
   const _x_12 = ((_v2_2_0 + _v7_2_0) >>> 0);
   const _v2_3_0 = ((_x_12 + _m12_0) >>> 0);
-  const _v13_3_0 = ($b3scalar_rotr16(((_v13_2_0 ^ _v2_3_0) >>> 0)));
+  const _v13_3_0 = $$b3scalar_rotr16(((_v13_2_0 ^ _v2_3_0) >>> 0));
   const _v8_3_0 = ((_v8_2_0 + _v13_3_0) >>> 0);
-  const _v7_3_0 = ($b3scalar_rotr12(((_v7_2_0 ^ _v8_3_0) >>> 0)));
+  const _v7_3_0 = $$b3scalar_rotr12(((_v7_2_0 ^ _v8_3_0) >>> 0));
   const _x_13 = ((_v2_3_0 + _v7_3_0) >>> 0);
   const _v2_4_0 = ((_x_13 + _m13_0) >>> 0);
-  const _v13_4_0 = ($b3scalar_rotr8(((_v13_3_0 ^ _v2_4_0) >>> 0)));
+  const _v13_4_0 = $$b3scalar_rotr8(((_v13_3_0 ^ _v2_4_0) >>> 0));
   const _v8_4_0 = ((_v8_3_0 + _v13_4_0) >>> 0);
-  const _v7_4_0 = ($b3scalar_rotr7(((_v7_3_0 ^ _v8_4_0) >>> 0)));
+  const _v7_4_0 = $$b3scalar_rotr7(((_v7_3_0 ^ _v8_4_0) >>> 0));
   const _x_14 = ((_v3_2_0 + _v4_2_0) >>> 0);
   const _v3_3_0 = ((_x_14 + _m14_0) >>> 0);
-  const _v14_3_0 = ($b3scalar_rotr16(((_v14_2_0 ^ _v3_3_0) >>> 0)));
+  const _v14_3_0 = $$b3scalar_rotr16(((_v14_2_0 ^ _v3_3_0) >>> 0));
   const _v9_3_0 = ((_v9_2_0 + _v14_3_0) >>> 0);
-  const _v4_3_0 = ($b3scalar_rotr12(((_v4_2_0 ^ _v9_3_0) >>> 0)));
+  const _v4_3_0 = $$b3scalar_rotr12(((_v4_2_0 ^ _v9_3_0) >>> 0));
   const _x_15 = ((_v3_3_0 + _v4_3_0) >>> 0);
   const _v3_4_0 = ((_x_15 + _m15_0) >>> 0);
-  const _v14_4_0 = ($b3scalar_rotr8(((_v14_3_0 ^ _v3_4_0) >>> 0)));
+  const _v14_4_0 = $$b3scalar_rotr8(((_v14_3_0 ^ _v3_4_0) >>> 0));
   const _v9_4_0 = ((_v9_3_0 + _v14_4_0) >>> 0);
-  const _v4_4_0 = ($b3scalar_rotr7(((_v4_3_0 ^ _v9_4_0) >>> 0)));
+  const _v4_4_0 = $$b3scalar_rotr7(((_v4_3_0 ^ _v9_4_0) >>> 0));
   return {$: "S16", "v0": _v0_4_0, "v1": _v1_4_0, "v2": _v2_4_0, "v3": _v3_4_0, "v4": _v4_4_0, "v5": _v5_4_0, "v6": _v6_4_0, "v7": _v7_4_0, "v8": _v8_4_0, "v9": _v9_4_0, "v10": _v10_4_0, "v11": _v11_4_0, "v12": _v12_4_0, "v13": _v13_4_0, "v14": _v14_4_0, "v15": _v15_4_0};
 }
 
@@ -501,14 +504,14 @@ function $b3scalar_compress(_cv_0, _m1_0, _t0_0, _t1_0, _blen_0, _flags_0) {
   const _h5_0 = _cv_0["h5"];
   const _h6_0 = _cv_0["h6"];
   const _h7_0 = _cv_0["h7"];
-  const _m2_0 = ($b3scalar_perm(_m1_0));
-  const _m3_0 = ($b3scalar_perm(_m2_0));
-  const _m4_0 = ($b3scalar_perm(_m3_0));
-  const _m5_0 = ($b3scalar_perm(_m4_0));
-  const _m6_0 = ($b3scalar_perm(_m5_0));
-  const _m7_0 = ($b3scalar_perm(_m6_0));
+  const _m2_0 = $$b3scalar_perm(_m1_0);
+  const _m3_0 = $$b3scalar_perm(_m2_0);
+  const _m4_0 = $$b3scalar_perm(_m3_0);
+  const _m5_0 = $$b3scalar_perm(_m4_0);
+  const _m6_0 = $$b3scalar_perm(_m5_0);
+  const _m7_0 = $$b3scalar_perm(_m6_0);
   const _s0_0 = {$: "S16", "v0": _h0_0, "v1": _h1_0, "v2": _h2_0, "v3": _h3_0, "v4": _h4_0, "v5": _h5_0, "v6": _h6_0, "v7": _h7_0, "v8": 1779033703, "v9": 3144134277, "v10": 1013904242, "v11": 2773480762, "v12": _t0_0, "v13": _t1_0, "v14": _blen_0, "v15": _flags_0};
-  return $b3scalar_out(($b3scalar_round(($b3scalar_round(($b3scalar_round(($b3scalar_round(($b3scalar_round(($b3scalar_round(($b3scalar_round(_s0_0, _m1_0)), _m2_0)), _m3_0)), _m4_0)), _m5_0)), _m6_0)), _m7_0)));
+  return $b3scalar_out($$b3scalar_round($$b3scalar_round($$b3scalar_round($$b3scalar_round($$b3scalar_round($$b3scalar_round($$b3scalar_round(_s0_0, _m1_0), _m2_0), _m3_0), _m4_0), _m5_0), _m6_0), _m7_0));
 }
 
 function $b3scalar_chunk_go($0, $1, $2, $3, $4, $5, $6, $7, $8) {
@@ -523,19 +526,19 @@ function $b3scalar_chunk_go($0, $1, $2, $3, $4, $5, $6, $7, $8) {
       const _fl_0 = $6;
       const _endf_0 = $7;
       const _lastlen_0 = $8;
-      if (_n_0 === 0) {
+      if (_n_0 == 0) {
         const _a_0 = _r_0["fst"];
         const _m_0 = _r_0["snd"];
-        return {$: "Tuple", "fst": _a_0, "snd": ($b3scalar_compress(_cv_0, _m_0, _ctr_0, _hi_0, _lastlen_0, ((_fl_0 | _endf_0) >>> 0)))};
+        return {$: "Tuple", "fst": _a_0, "snd": $$b3scalar_compress(_cv_0, _m_0, _ctr_0, _hi_0, _lastlen_0, ((_fl_0 | _endf_0) >>> 0))};
       } else {
         const _p_0 = (_n_0 - 1);
         const _a_1 = _r_0["fst"];
         const _m_1 = _r_0["snd"];
         const _w2_0 = ((_w_0 + 16) >>> 0);
         $0 = _p_0;
-        $1 = ($b3scalar_ld(_a_1, _w2_0));
+        $1 = $$b3scalar_ld(_a_1, _w2_0);
         $2 = _w2_0;
-        $3 = ($b3scalar_compress(_cv_0, _m_1, _ctr_0, _hi_0, 64, _fl_0));
+        $3 = $$b3scalar_compress(_cv_0, _m_1, _ctr_0, _hi_0, 64, _fl_0);
         $4 = _ctr_0;
         $5 = _hi_0;
         $6 = 0;
@@ -555,20 +558,20 @@ function $b3scalar_chunk_fin(_r_0) {
 function $b3scalar_chunk(_a_0, _c_0, _cb_0, _hi_0, _nch_0, _last_0, _rf_0) {
   const _w_0 = (8 >= 32 ? 0 : (_c_0 << 8) >>> 0);
   const _x_0 = ((_c_0 + 1) >>> 0);
-  const _x_1 = ($Bool_to_u32((_x_0 === _nch_0)));
+  const _x_1 = $$Bool_to_u32((_x_0 === _nch_0));
   const _m_0 = ((0 - _x_1) >>> 0);
   const _x_2 = (~_m_0 >>> 0);
   const _x_3 = ((_last_0 & _m_0) >>> 0);
   const _x_4 = ((1024 & _x_2) >>> 0);
   const _rem_0 = ((_x_3 | _x_4) >>> 0);
   const _x_5 = ((_rem_0 + 63) >>> 0);
-  const _nb_0 = ($U32_max((6 >= 32 ? 0 : (_x_5 >>> 6) >>> 0), 1));
+  const _nb_0 = $$U32_max((6 >= 32 ? 0 : (_x_5 >>> 6) >>> 0), 1);
   const _x_6 = ((_nb_0 - 1) >>> 0);
   const _x_7 = (6 >= 32 ? 0 : (_x_6 << 6) >>> 0);
   const _lastlen_0 = ((_rem_0 - _x_7) >>> 0);
   const _x_8 = ((_nb_0 - 1) >>> 0);
-  const _x_9 = ($b3scalar_CHUNK_END());
-  return $b3scalar_chunk_fin(($b3scalar_chunk_go(_x_8, ($b3scalar_ld(_a_0, _w_0)), _w_0, ($b3scalar_IV()), ((_cb_0 + _c_0) >>> 0), _hi_0, ($b3scalar_CHUNK_START()), ((_x_9 | _rf_0) >>> 0), _lastlen_0)));
+  const _x_9 = $$b3scalar_CHUNK_END();
+  return $b3scalar_chunk_fin($$b3scalar_chunk_go((_x_8 ), $$b3scalar_ld(_a_0, _w_0), _w_0, $$b3scalar_IV(), ((_cb_0 + _c_0) >>> 0), _hi_0, $$b3scalar_CHUNK_START(), ((_x_9 | _rf_0) >>> 0), _lastlen_0));
 }
 
 function $b3scalar_parent(_l_0, _r_0, _rf_0) {
@@ -588,12 +591,12 @@ function $b3scalar_parent(_l_0, _r_0, _rf_0) {
   const _r5_0 = _r_0["h5"];
   const _r6_0 = _r_0["h6"];
   const _r7_0 = _r_0["h7"];
-  const _x_0 = ($b3scalar_PARENT());
-  return $b3scalar_compress(($b3scalar_IV()), {$: "M16", "m0": _l0_0, "m1": _l1_0, "m2": _l2_0, "m3": _l3_0, "m4": _l4_0, "m5": _l5_0, "m6": _l6_0, "m7": _l7_0, "m8": _r0_0, "m9": _r1_0, "m10": _r2_0, "m11": _r3_0, "m12": _r4_0, "m13": _r5_0, "m14": _r6_0, "m15": _r7_0}, 0, 0, 64, ((_x_0 | _rf_0) >>> 0));
+  const _x_0 = $$b3scalar_PARENT();
+  return $b3scalar_compress($$b3scalar_IV(), {$: "M16", "m0": _l0_0, "m1": _l1_0, "m2": _l2_0, "m3": _l3_0, "m4": _l4_0, "m5": _l5_0, "m6": _l6_0, "m7": _l7_0, "m8": _r0_0, "m9": _r1_0, "m10": _r2_0, "m11": _r3_0, "m12": _r4_0, "m13": _r5_0, "m14": _r6_0, "m15": _r7_0}, 0, 0, 64, ((_x_0 | _rf_0) >>> 0));
 }
 
 function $b3scalar_big(_k_0, _n_0) {
-  if (_k_0 === 0) {
+  if (_k_0 == 0) {
     return false;
   } else {
     const _p_0 = (_k_0 - 1);
@@ -611,7 +614,7 @@ function $b3scalar_depth_go(_b_0, _n_0) {
   if (_b_0) {
     return 0;
   } else {
-    return nat_chk(($U32_log2(((_n_0 - 1) >>> 0))) + 1);
+    return nat_chk($$U32_log2(((_n_0 - 1) >>> 0)) + 1);
   }
 }
 
@@ -644,20 +647,20 @@ function $b3scalar_chunk_go_k($0, $1, $2, $3, $4, $5, $6, $7, $8, $9) {
       const _endf_0 = $7;
       const _lastlen_0 = $8;
       const _kf_0 = $9;
-      if (_n_0 === 0) {
+      if (_n_0 == 0) {
         const _a_0 = _r_0["fst"];
         const _m_0 = _r_0["snd"];
         const _x_0 = ((_fl_0 | _endf_0) >>> 0);
-        return {$: "Tuple", "fst": _a_0, "snd": ($b3scalar_compress(_cv_0, _m_0, _ctr_0, _hi_0, _lastlen_0, ((_x_0 | _kf_0) >>> 0)))};
+        return {$: "Tuple", "fst": _a_0, "snd": $$b3scalar_compress(_cv_0, _m_0, _ctr_0, _hi_0, _lastlen_0, ((_x_0 | _kf_0) >>> 0))};
       } else {
         const _p_0 = (_n_0 - 1);
         const _a_1 = _r_0["fst"];
         const _m_1 = _r_0["snd"];
         const _w2_0 = ((_w_0 + 16) >>> 0);
         $0 = _p_0;
-        $1 = ($b3scalar_ld(_a_1, _w2_0));
+        $1 = $$b3scalar_ld(_a_1, _w2_0);
         $2 = _w2_0;
-        $3 = ($b3scalar_compress(_cv_0, _m_1, _ctr_0, _hi_0, 64, ((_fl_0 | _kf_0) >>> 0)));
+        $3 = $$b3scalar_compress(_cv_0, _m_1, _ctr_0, _hi_0, 64, ((_fl_0 | _kf_0) >>> 0));
         $4 = _ctr_0;
         $5 = _hi_0;
         $6 = 0;
@@ -673,20 +676,20 @@ function $b3scalar_chunk_go_k($0, $1, $2, $3, $4, $5, $6, $7, $8, $9) {
 function $b3scalar_chunk_k(_a_0, _c_0, _cb_0, _hi_0, _nch_0, _last_0, _rf_0, _key_0, _kf_0) {
   const _w_0 = (8 >= 32 ? 0 : (_c_0 << 8) >>> 0);
   const _x_0 = ((_c_0 + 1) >>> 0);
-  const _x_1 = ($Bool_to_u32((_x_0 === _nch_0)));
+  const _x_1 = $$Bool_to_u32((_x_0 === _nch_0));
   const _m_0 = ((0 - _x_1) >>> 0);
   const _x_2 = (~_m_0 >>> 0);
   const _x_3 = ((_last_0 & _m_0) >>> 0);
   const _x_4 = ((1024 & _x_2) >>> 0);
   const _rem_0 = ((_x_3 | _x_4) >>> 0);
   const _x_5 = ((_rem_0 + 63) >>> 0);
-  const _nb_0 = ($U32_max((6 >= 32 ? 0 : (_x_5 >>> 6) >>> 0), 1));
+  const _nb_0 = $$U32_max((6 >= 32 ? 0 : (_x_5 >>> 6) >>> 0), 1);
   const _x_6 = ((_nb_0 - 1) >>> 0);
   const _x_7 = (6 >= 32 ? 0 : (_x_6 << 6) >>> 0);
   const _lastlen_0 = ((_rem_0 - _x_7) >>> 0);
   const _x_8 = ((_nb_0 - 1) >>> 0);
-  const _x_9 = ($b3scalar_CHUNK_END());
-  return $b3scalar_chunk_fin(($b3scalar_chunk_go_k(_x_8, ($b3scalar_ld(_a_0, _w_0)), _w_0, _key_0, ((_cb_0 + _c_0) >>> 0), _hi_0, ($b3scalar_CHUNK_START()), ((_x_9 | _rf_0) >>> 0), _lastlen_0, _kf_0)));
+  const _x_9 = $$b3scalar_CHUNK_END();
+  return $b3scalar_chunk_fin($$b3scalar_chunk_go_k((_x_8 ), $$b3scalar_ld(_a_0, _w_0), _w_0, _key_0, ((_cb_0 + _c_0) >>> 0), _hi_0, $$b3scalar_CHUNK_START(), ((_x_9 | _rf_0) >>> 0), _lastlen_0, _kf_0));
 }
 
 function $b3scalar_parent_k(_l_0, _r_0, _rf_0, _key_0, _kf_0) {
@@ -706,7 +709,7 @@ function $b3scalar_parent_k(_l_0, _r_0, _rf_0, _key_0, _kf_0) {
   const _r5_0 = _r_0["h5"];
   const _r6_0 = _r_0["h6"];
   const _r7_0 = _r_0["h7"];
-  const _x_0 = ($b3scalar_PARENT());
+  const _x_0 = $$b3scalar_PARENT();
   const _x_1 = ((_x_0 | _rf_0) >>> 0);
   return $b3scalar_compress(_key_0, {$: "M16", "m0": _l0_0, "m1": _l1_0, "m2": _l2_0, "m3": _l3_0, "m4": _l4_0, "m5": _l5_0, "m6": _l6_0, "m7": _l7_0, "m8": _r0_0, "m9": _r1_0, "m10": _r2_0, "m11": _r3_0, "m12": _r4_0, "m13": _r5_0, "m14": _r6_0, "m15": _r7_0}, 0, 0, 64, ((_x_1 | _kf_0) >>> 0));
 }
@@ -722,9 +725,9 @@ function $b3scalar_chunk_root_go($0, $1, $2, $3, $4, $5, $6, $7) {
       const _fl_0 = $5;
       const _lastlen_0 = $6;
       const _kf_0 = $7;
-      if (_n_0 === 0) {
+      if (_n_0 == 0) {
         const _m_0 = _r_0["snd"];
-        const _x_0 = ($b3scalar_CHUNK_END());
+        const _x_0 = $$b3scalar_CHUNK_END();
         const _x_1 = ((_fl_0 | _x_0) >>> 0);
         return {$: "Root", "cv": _cv_0, "m": _m_0, "blen": _lastlen_0, "fl": ((_x_1 | _kf_0) >>> 0)};
       } else {
@@ -733,9 +736,9 @@ function $b3scalar_chunk_root_go($0, $1, $2, $3, $4, $5, $6, $7) {
         const _m_1 = _r_0["snd"];
         const _w2_0 = ((_w_0 + 16) >>> 0);
         $0 = _p_0;
-        $1 = ($b3scalar_ld(_a_1, _w2_0));
+        $1 = $$b3scalar_ld(_a_1, _w2_0);
         $2 = _w2_0;
-        $3 = ($b3scalar_compress(_cv_0, _m_1, _ctr_0, 0, 64, ((_fl_0 | _kf_0) >>> 0)));
+        $3 = $$b3scalar_compress(_cv_0, _m_1, _ctr_0, 0, 64, ((_fl_0 | _kf_0) >>> 0));
         $4 = _ctr_0;
         $5 = 0;
         $6 = _lastlen_0;
@@ -748,12 +751,12 @@ function $b3scalar_chunk_root_go($0, $1, $2, $3, $4, $5, $6, $7) {
 
 function $b3scalar_chunk_root(_a_0, _cb_0, _last_0, _key_0, _kf_0) {
   const _x_0 = ((_last_0 + 63) >>> 0);
-  const _nb_0 = ($U32_max((6 >= 32 ? 0 : (_x_0 >>> 6) >>> 0), 1));
+  const _nb_0 = $$U32_max((6 >= 32 ? 0 : (_x_0 >>> 6) >>> 0), 1);
   const _x_1 = ((_nb_0 - 1) >>> 0);
   const _x_2 = (6 >= 32 ? 0 : (_x_1 << 6) >>> 0);
   const _lastlen_0 = ((_last_0 - _x_2) >>> 0);
   const _x_3 = ((_nb_0 - 1) >>> 0);
-  return $b3scalar_chunk_root_go(_x_3, ($b3scalar_ld(_a_0, 0)), 0, _key_0, _cb_0, ($b3scalar_CHUNK_START()), _lastlen_0, _kf_0);
+  return $b3scalar_chunk_root_go((_x_3 ), $$b3scalar_ld(_a_0, 0), 0, _key_0, _cb_0, $$b3scalar_CHUNK_START(), _lastlen_0, _kf_0);
 }
 
 function $b3scalar_parent_root(_l_0, _r_0, _key_0, _kf_0) {
@@ -773,7 +776,7 @@ function $b3scalar_parent_root(_l_0, _r_0, _key_0, _kf_0) {
   const _r5_0 = _r_0["h5"];
   const _r6_0 = _r_0["h6"];
   const _r7_0 = _r_0["h7"];
-  const _x_0 = ($b3scalar_PARENT());
+  const _x_0 = $$b3scalar_PARENT();
   return {$: "Root", "cv": _key_0, "m": {$: "M16", "m0": _l0_0, "m1": _l1_0, "m2": _l2_0, "m3": _l3_0, "m4": _l4_0, "m5": _l5_0, "m6": _l6_0, "m7": _l7_0, "m8": _r0_0, "m9": _r1_0, "m10": _r2_0, "m11": _r3_0, "m12": _r4_0, "m13": _r5_0, "m14": _r6_0, "m15": _r7_0}, "blen": 64, "fl": ((_x_0 | _kf_0) >>> 0)};
 }
 
@@ -814,14 +817,14 @@ function $b3scalar_compress_xof(_cv_0, _m1_0, _t0_0, _t1_0, _blen_0, _flags_0) {
   const _h5_0 = _cv_0["h5"];
   const _h6_0 = _cv_0["h6"];
   const _h7_0 = _cv_0["h7"];
-  const _m2_0 = ($b3scalar_perm(_m1_0));
-  const _m3_0 = ($b3scalar_perm(_m2_0));
-  const _m4_0 = ($b3scalar_perm(_m3_0));
-  const _m5_0 = ($b3scalar_perm(_m4_0));
-  const _m6_0 = ($b3scalar_perm(_m5_0));
-  const _m7_0 = ($b3scalar_perm(_m6_0));
+  const _m2_0 = $$b3scalar_perm(_m1_0);
+  const _m3_0 = $$b3scalar_perm(_m2_0);
+  const _m4_0 = $$b3scalar_perm(_m3_0);
+  const _m5_0 = $$b3scalar_perm(_m4_0);
+  const _m6_0 = $$b3scalar_perm(_m5_0);
+  const _m7_0 = $$b3scalar_perm(_m6_0);
   const _s0_0 = {$: "S16", "v0": _h0_0, "v1": _h1_0, "v2": _h2_0, "v3": _h3_0, "v4": _h4_0, "v5": _h5_0, "v6": _h6_0, "v7": _h7_0, "v8": 1779033703, "v9": 3144134277, "v10": 1013904242, "v11": 2773480762, "v12": _t0_0, "v13": _t1_0, "v14": _blen_0, "v15": _flags_0};
-  return $b3scalar_out2(($b3scalar_round(($b3scalar_round(($b3scalar_round(($b3scalar_round(($b3scalar_round(($b3scalar_round(($b3scalar_round(_s0_0, _m1_0)), _m2_0)), _m3_0)), _m4_0)), _m5_0)), _m6_0)), _m7_0)), {$: "CV", "h0": _h0_0, "h1": _h1_0, "h2": _h2_0, "h3": _h3_0, "h4": _h4_0, "h5": _h5_0, "h6": _h6_0, "h7": _h7_0});
+  return $b3scalar_out2($$b3scalar_round($$b3scalar_round($$b3scalar_round($$b3scalar_round($$b3scalar_round($$b3scalar_round($$b3scalar_round(_s0_0, _m1_0), _m2_0), _m3_0), _m4_0), _m5_0), _m6_0), _m7_0), {$: "CV", "h0": _h0_0, "h1": _h1_0, "h2": _h2_0, "h3": _h3_0, "h4": _h4_0, "h5": _h5_0, "h6": _h6_0, "h7": _h7_0});
 }
 
 function $b3scalar_root_out(_r_0, _t0_0, _t1_0) {
@@ -829,7 +832,7 @@ function $b3scalar_root_out(_r_0, _t0_0, _t1_0) {
   const _m_0 = _r_0["m"];
   const _blen_0 = _r_0["blen"];
   const _fl_0 = _r_0["fl"];
-  const _x_0 = ($b3scalar_ROOT());
+  const _x_0 = $$b3scalar_ROOT();
   return $b3scalar_compress_xof(_cv_0, _m_0, _t0_0, _t1_0, _blen_0, ((_fl_0 | _x_0) >>> 0));
 }
 
@@ -853,11 +856,11 @@ function $b3scalar_hex_digit(_d_0) {
 
 function $b3scalar_hex_byte(_x_0, _s_0) {
   const _x_1 = (4 >= 32 ? 0 : (_x_0 >>> 4) >>> 0);
-  return (($b3scalar_hex_digit(((_x_1 & 15) >>> 0))) + (($b3scalar_hex_digit(((_x_0 & 15) >>> 0))) + _s_0));
+  return ($$b3scalar_hex_digit(((_x_1 & 15) >>> 0)) + ($$b3scalar_hex_digit(((_x_0 & 15) >>> 0)) + _s_0));
 }
 
 function $b3scalar_hex_word(_x_0, _s_0) {
-  return $b3scalar_hex_byte(_x_0, ($b3scalar_hex_byte((8 >= 32 ? 0 : (_x_0 >>> 8) >>> 0), ($b3scalar_hex_byte((16 >= 32 ? 0 : (_x_0 >>> 16) >>> 0), ($b3scalar_hex_byte((24 >= 32 ? 0 : (_x_0 >>> 24) >>> 0), _s_0)))))));
+  return $b3scalar_hex_byte(_x_0, $$b3scalar_hex_byte((8 >= 32 ? 0 : (_x_0 >>> 8) >>> 0), $$b3scalar_hex_byte((16 >= 32 ? 0 : (_x_0 >>> 16) >>> 0), $$b3scalar_hex_byte((24 >= 32 ? 0 : (_x_0 >>> 24) >>> 0), _s_0))));
 }
 
 function $b3scalar_hex_onto(_cv_0, _s_0) {
@@ -869,7 +872,7 @@ function $b3scalar_hex_onto(_cv_0, _s_0) {
   const _h5_0 = _cv_0["h5"];
   const _h6_0 = _cv_0["h6"];
   const _h7_0 = _cv_0["h7"];
-  return $b3scalar_hex_word(_h0_0, ($b3scalar_hex_word(_h1_0, ($b3scalar_hex_word(_h2_0, ($b3scalar_hex_word(_h3_0, ($b3scalar_hex_word(_h4_0, ($b3scalar_hex_word(_h5_0, ($b3scalar_hex_word(_h6_0, ($b3scalar_hex_word(_h7_0, _s_0)))))))))))))));
+  return $b3scalar_hex_word(_h0_0, $$b3scalar_hex_word(_h1_0, $$b3scalar_hex_word(_h2_0, $$b3scalar_hex_word(_h3_0, $$b3scalar_hex_word(_h4_0, $$b3scalar_hex_word(_h5_0, $$b3scalar_hex_word(_h6_0, $$b3scalar_hex_word(_h7_0, _s_0))))))));
 }
 
 function $b3scalar_hex(_cv_0) {
@@ -929,13 +932,13 @@ function $Array_fork(_a_0) {
 }
 
 function $b3scalar_hash_0(_a_0, _len_0) {
-  const _n_0 = ($b3scalar_chunks(_len_0));
-  return $b3scalar_hash_at_0(_a_0, 0, 0, _n_0, ($b3scalar_tail(_len_0, _n_0)), ($b3scalar_ROOT()));
+  const _n_0 = $$b3scalar_chunks(_len_0);
+  return $b3scalar_hash_at_0(_a_0, 0, 0, _n_0, $$b3scalar_tail(_len_0, _n_0), $$b3scalar_ROOT());
 }
 
 function $b3scalar_hash_at_k_0(_a_0, _cb_0, _hi_0, _nch_0, _last_0, _rf_0, _key_0, _kf_0) {
-  const _k_0 = ($b3scalar_depth(_nch_0));
-  return $b3scalar_tree1_k_0(_k_0, ($b3scalar_big(_k_0, _nch_0)), ($fork(_a_0)), 0, _nch_0, _cb_0, _hi_0, _nch_0, _last_0, _rf_0, _key_0, _kf_0);
+  const _k_0 = $$b3scalar_depth(_nch_0);
+  return $b3scalar_tree1_k_0(_k_0, $$b3scalar_big(_k_0, _nch_0), $$fork(_a_0), 0, _nch_0, _cb_0, _hi_0, _nch_0, _last_0, _rf_0, _key_0, _kf_0);
 }
 
 function $Bool_pick(_c_0, _a_0, _b_0) {
@@ -952,15 +955,16 @@ function $U32_log2_go($0, $1, $2) {
       const _k_0 = $0;
       const _n_0 = $1;
       const _b_0 = $2;
-      if (_k_0 === 0) {
+      if (_k_0 == 0) {
         return _b_0;
       } else {
         const _p_0 = (_k_0 - 1);
         const _x_0 = (_p_0 >= 32 ? 0 : (1 << _p_0) >>> 0);
-        const _s_0 = _x_0;
+        const _s_0 = (_x_0 );
         const _x_1 = (_s_0 >= 32 ? 0 : (_n_0 >>> _s_0) >>> 0);
-        const _x_2 = ($Bool_to_u32((_x_1 !== 0)));
-        const _t_0 = nat_chk(_s_0 * _x_2);
+        const _x_2 = $$Bool_to_u32((_x_1 !== 0));
+        const _x_3 = (_x_2 );
+        const _t_0 = nat_chk(_s_0 * _x_3);
         $0 = _p_0;
         $1 = (_t_0 >= 32 ? 0 : (_n_0 >>> _t_0) >>> 0);
         $2 = nat_chk(_b_0 + _t_0);
@@ -971,8 +975,8 @@ function $U32_log2_go($0, $1, $2) {
 }
 
 function $b3scalar_hash_at_0(_a_0, _cb_0, _hi_0, _nch_0, _last_0, _rf_0) {
-  const _k_0 = ($b3scalar_depth(_nch_0));
-  return $b3scalar_tree1_0(_k_0, ($b3scalar_big(_k_0, _nch_0)), ($fork(_a_0)), 0, _nch_0, _cb_0, _hi_0, _nch_0, _last_0, _rf_0);
+  const _k_0 = $$b3scalar_depth(_nch_0);
+  return $b3scalar_tree1_0(_k_0, $$b3scalar_big(_k_0, _nch_0), $$fork(_a_0), 0, _nch_0, _cb_0, _hi_0, _nch_0, _last_0, _rf_0);
 }
 
 function $b3scalar_tree1_k_0($0, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) {
@@ -990,14 +994,14 @@ function $b3scalar_tree1_k_0($0, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) {
       const _rf_0 = $9;
       const _key_0 = $10;
       const _kf_0 = $11;
-      if (_k_0 === 0) {
+      if (_k_0 == 0) {
         const _a1_0 = _aa_0["fst"];
         return $b3scalar_chunk_k(_a1_0, _c_0, _cb_0, _hi_0, _nch_0, _last_0, _rf_0, _key_0, _kf_0);
       } else {
         const _p_0 = (_k_0 - 1);
         if (!_b_0) {
           $0 = _p_0;
-          $1 = ($b3scalar_big(_p_0, _n_0));
+          $1 = $$b3scalar_big(_p_0, _n_0);
           $2 = _aa_0;
           $3 = _c_0;
           $4 = _n_0;
@@ -1014,8 +1018,8 @@ function $b3scalar_tree1_k_0($0, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) {
           const _a2_1 = _aa_0["snd"];
           const _h_0 = (_p_0 >= 32 ? 0 : (1 << _p_0) >>> 0);
           const _n2_0 = ((_n_0 - _h_0) >>> 0);
-          const _l_0 = ($b3scalar_tree1_k_0(_p_0, ($b3scalar_big(_p_0, _h_0)), ($fork(_a1_1)), _c_0, _h_0, _cb_0, _hi_0, _nch_0, _last_0, 0, _key_0, _kf_0));
-          const _r_0 = ($b3scalar_tree1_k_0(_p_0, ($b3scalar_big(_p_0, _n2_0)), ($fork(_a2_1)), ((_c_0 + _h_0) >>> 0), _n2_0, _cb_0, _hi_0, _nch_0, _last_0, 0, _key_0, _kf_0));
+          const _l_0 = $$b3scalar_tree1_k_0(_p_0, $$b3scalar_big(_p_0, _h_0), $$fork(_a1_1), _c_0, _h_0, _cb_0, _hi_0, _nch_0, _last_0, 0, _key_0, _kf_0);
+          const _r_0 = $$b3scalar_tree1_k_0(_p_0, $$b3scalar_big(_p_0, _n2_0), $$fork(_a2_1), ((_c_0 + _h_0) >>> 0), _n2_0, _cb_0, _hi_0, _nch_0, _last_0, 0, _key_0, _kf_0);
           return $b3scalar_parent_k(_l_0, _r_0, _rf_0, _key_0, _kf_0);
         }
       }
@@ -1036,14 +1040,14 @@ function $b3scalar_tree1_0($0, $1, $2, $3, $4, $5, $6, $7, $8, $9) {
       const _nch_0 = $7;
       const _last_0 = $8;
       const _rf_0 = $9;
-      if (_k_0 === 0) {
+      if (_k_0 == 0) {
         const _a1_0 = _aa_0["fst"];
         return $b3scalar_chunk(_a1_0, _c_0, _cb_0, _hi_0, _nch_0, _last_0, _rf_0);
       } else {
         const _p_0 = (_k_0 - 1);
         if (!_b_0) {
           $0 = _p_0;
-          $1 = ($b3scalar_big(_p_0, _n_0));
+          $1 = $$b3scalar_big(_p_0, _n_0);
           $2 = _aa_0;
           $3 = _c_0;
           $4 = _n_0;
@@ -1058,15 +1062,43 @@ function $b3scalar_tree1_0($0, $1, $2, $3, $4, $5, $6, $7, $8, $9) {
           const _a2_1 = _aa_0["snd"];
           const _h_0 = (_p_0 >= 32 ? 0 : (1 << _p_0) >>> 0);
           const _n2_0 = ((_n_0 - _h_0) >>> 0);
-          const _l_0 = ($b3scalar_tree1_0(_p_0, ($b3scalar_big(_p_0, _h_0)), ($fork(_a1_1)), _c_0, _h_0, _cb_0, _hi_0, _nch_0, _last_0, 0));
-          const _r_0 = ($b3scalar_tree1_0(_p_0, ($b3scalar_big(_p_0, _n2_0)), ($fork(_a2_1)), ((_c_0 + _h_0) >>> 0), _n2_0, _cb_0, _hi_0, _nch_0, _last_0, 0));
+          const _l_0 = $$b3scalar_tree1_0(_p_0, $$b3scalar_big(_p_0, _h_0), $$fork(_a1_1), _c_0, _h_0, _cb_0, _hi_0, _nch_0, _last_0, 0);
+          const _r_0 = $$b3scalar_tree1_0(_p_0, $$b3scalar_big(_p_0, _n2_0), $$fork(_a2_1), ((_c_0 + _h_0) >>> 0), _n2_0, _cb_0, _hi_0, _nch_0, _last_0, 0);
           return $b3scalar_parent(_l_0, _r_0, _rf_0);
         }
       }
     }
   }
 }
-export default {
+
+const $$b3scalar_rotr16 = $b3scalar_rotr16;
+const $$b3scalar_rotr12 = $b3scalar_rotr12;
+const $$b3scalar_rotr8 = $b3scalar_rotr8;
+const $$b3scalar_rotr7 = $b3scalar_rotr7;
+const $$b3scalar_perm = $b3scalar_perm;
+const $$b3scalar_round = $b3scalar_round;
+const $$b3scalar_compress = $b3scalar_compress;
+const $$b3scalar_ld = $b3scalar_ld;
+const $$Bool_to_u32 = $Bool_to_u32;
+const $$U32_max = $U32_max;
+const $$b3scalar_IV = $b3scalar_IV;
+const $$b3scalar_CHUNK_START = $b3scalar_CHUNK_START;
+const $$b3scalar_CHUNK_END = $b3scalar_CHUNK_END;
+const $$b3scalar_chunk_go = $b3scalar_chunk_go;
+const $$b3scalar_PARENT = $b3scalar_PARENT;
+const $$U32_log2 = $U32_log2;
+const $$b3scalar_chunk_go_k = $b3scalar_chunk_go_k;
+const $$b3scalar_ROOT = $b3scalar_ROOT;
+const $$b3scalar_hex_digit = $b3scalar_hex_digit;
+const $$b3scalar_hex_byte = $b3scalar_hex_byte;
+const $$b3scalar_hex_word = $b3scalar_hex_word;
+const $$b3scalar_chunks = $b3scalar_chunks;
+const $$b3scalar_tail = $b3scalar_tail;
+const $$b3scalar_depth = $b3scalar_depth;
+const $$b3scalar_big = $b3scalar_big;
+const $$fork = $fork;
+const $$b3scalar_tree1_k_0 = $b3scalar_tree1_k_0;
+const $$b3scalar_tree1_0 = $b3scalar_tree1_0;export default {
   "b3scalar:CHUNK_START": run_lib(() => run_loop($b3scalar_CHUNK_START()), 0),
   "b3scalar:CHUNK_END": run_lib(() => run_loop($b3scalar_CHUNK_END()), 0),
   "b3scalar:PARENT": run_lib(() => run_loop($b3scalar_PARENT()), 0),

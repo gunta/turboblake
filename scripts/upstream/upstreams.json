@@ -30,7 +30,7 @@
   "blake3-py": {
     "kind": "vendored",
     "repo": "https://github.com/oconnor663/blake3-py",
-    "pin": "1.0.11",
+    "pin": "1.0.12",
     "tags": "^\\d+\\.\\d+\\.\\d+$",
     "why": "bend/python is blake3-py's C implementation and tests on libturboblake: `import blake3` must keep its API (PyPI blake3).",
     "files": {
@@ -84,7 +84,7 @@
   "noble-hashes": {
     "kind": "api",
     "repo": "https://github.com/paulmillr/noble-hashes",
-    "pin": "2.4.0",
+    "pin": "2.5.0",
     "tags": "^\\d+\\.\\d+\\.\\d+$",
     "why": "The npm package turboblake is a drop-in for @noble/hashes/blake3: blake3(data, {dkLen, key, context}), blake3.create().",
     "watch": {
@@ -103,7 +103,7 @@
   },
   "bend2": {
     "kind": "toolchain",
-    "pin": "2.0.39",
+    "pin": "2.0.40",
     "why": "Bend2 compiles blake3.bend, engine.bend and the proofs; a new compiler changes the emitted C (bend/lib/csrc/engine.c, every binding) and may change speed or what checks.",
     "update": "bend update"
   }
